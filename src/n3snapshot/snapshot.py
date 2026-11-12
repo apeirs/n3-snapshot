@@ -39,6 +39,7 @@ from .codec import (
     le_to_hash,
     stack_value,
 )
+from .rootsig import check_state_root
 from .rpc import RpcError
 
 CONTRACT_MANAGEMENT = "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd"
@@ -64,6 +65,7 @@ PAGE = 100  # findstates page size on NeoGo/neo-cli defaults
 MAX_CANDIDATES = 12  # key families tried before giving up on layout detection
 SAMPLES_PER_CANDIDATE = 4
 WORKERS = 5  # parallel HTTP batches, one per endpoint
+HISTORIC_BATCH = 4  # invokefunctionhistoric calls per HTTP request
 STORAGE_BATCH = 16  # findstates pages per HTTP request (cold pages cost the node ~0.5 s each)
 
 
@@ -141,13 +143,14 @@ class Snapshot:
     block_hash: str
     block_time: int
     state_root: str
-    root_signed: bool
+    root_signed: bool  # witness present and verified against the designated state validators
     token: Token
     layout: Layout
     holders: list[Holder]
     zero_entries: int
     storage_reads: int
     checks: list[Check] = field(default_factory=list)
+    root_check: str = ""
 
     @property
     def total(self) -> int:
@@ -189,8 +192,20 @@ def root_at(rpc: Any, height: int) -> dict[str, Any]:
 
 
 def historic(rpc: Any, height: int, calls: Sequence[tuple[str, str, list[Any]]]) -> list[Any]:
-    """Run read-only calls against the state after block `height`; returns stack values or RpcError."""
-    res = rpc.batch([("invokefunctionhistoric", [height, c, m, a]) for c, m, a in calls])
+    """Run read-only calls against the state after block `height`; returns stack values or RpcError.
+
+    Historic invocations can take seconds each on some nodes (testnet), so they go in small batches,
+    spread over the endpoints, to stay well inside the HTTP timeout.
+    """
+    reqs = [("invokefunctionhistoric", [height, c, m, a]) for c, m, a in calls]
+    chunks = [reqs[i : i + HISTORIC_BATCH] for i in range(0, len(reqs), HISTORIC_BATCH)]
+    lanes = max(1, min(WORKERS, getattr(rpc, "lanes", 1)))
+    if len(chunks) > 1 and lanes > 1:
+        with ThreadPoolExecutor(max_workers=lanes) as pool:
+            parts = list(pool.map(lambda ic: rpc.batch(ic[1], ic[0] % lanes), enumerate(chunks)))
+    else:
+        parts = [rpc.batch(c) for c in chunks]
+    res = [r for part in parts for r in part]
     out: list[Any] = []
     for r in res:
         if isinstance(r, RpcError):
@@ -429,19 +444,22 @@ def take(
             h.is_contract = True
             h.contract_name = names.get(h.hash, "?")
 
-    signed = bool(sr.get("witnesses"))
+    root_ok, root_detail = check_state_root(rpc, sr)
+    if root_ok is False:
+        raise SnapshotError(f"state root of block {height}: {root_detail}")
     snap = Snapshot(
         network=network,
         height=height,
         block_hash=header["hash"],
         block_time=int(header["time"]),
         state_root=root,
-        root_signed=signed,
+        root_signed=bool(root_ok),
         token=token,
         layout=layout,
         holders=holders,
         zero_entries=zero,
         storage_reads=st.pages,
+        root_check=root_detail,
     )
     snap.checks = verify(rpc, snap, spot_checks)
     return snap
@@ -485,11 +503,5 @@ def verify(rpc: Any, snap: Snapshot, spot_checks: int) -> list[Check]:
                 + (": all match" if not bad else f": {len(bad)} mismatch(es): " + "; ".join(bad[:3])),
             )
         )
-    checks.append(
-        Check(
-            "state root",
-            None,
-            "signed by the state validators" if snap.root_signed else "not (yet) signed by the state validators",
-        )
-    )
+    checks.append(Check("state root", True if snap.root_signed else None, snap.root_check))
     return checks

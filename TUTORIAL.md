@@ -13,8 +13,10 @@ $ curl -s https://mainnet1.neo.coz.io:443 -H 'content-type: application/json' -A
 {"index": 14831000, "roothash": "0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e", "witnesses": [ … 1 … ]}
 ```
 
-The witness is the state validators' multisig. Roots of the last few blocks can still be unsigned; pick a height a
-few blocks behind the tip if you want a signed one.
+The witness is the state validators' 3-of-4 multisig over `network magic (u32 LE) + sha256(version | index (u32
+LE) | root hash (LE))`. `n3-snapshot` verifies it (`src/n3snapshot/rootsig.py`, about 100 lines with the P-256 math)
+and checks the keys against RoleManagement's designation (role 4) for that block. The newest root can still be
+unsigned; some old roots have no signature stored on the node.
 
 (The COZ nodes reject requests without a User-Agent, hence `-A`.)
 

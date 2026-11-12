@@ -140,7 +140,8 @@ class MainnetFixture(unittest.TestCase):
         self.assertEqual((s.layout.prefix, s.layout.decoder), (b"\x01", "int"))
         self.assertTrue(s.ok())
         self.assertTrue(s.root_signed)
-        self.assertEqual([c.ok for c in s.checks], [True, True, None])
+        self.assertEqual([c.ok for c in s.checks], [True, True, True])
+        self.assertIn("3 of 4 designated state validators", s.checks[2].detail)
 
     def test_contract_holders(self):
         names = {h.address: h.contract_name for h in self.snap.holders if h.is_contract}

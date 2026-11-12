@@ -43,7 +43,7 @@ Neoverse at block 14,831,000, state root 0x33d696884f1cfe6e15762986c6252637d9850
 wrote neoverse.json
 Neoverse (N3, NEP-11, 0 decimals)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad
   block      14,831,000  2026-11-12 09:47:24Z  0x5657245743d1c7d0d1e8c1cb658aa0e29f443628fa2e7509d0108b981efdd9f2
-  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signed)
+  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signature verified)
   storage    prefix 0x01 + account, value int
   holders    1,743 (4 contract(s)), sum 13496
   digest     3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
@@ -63,7 +63,7 @@ Neoverse (N3, NEP-11, 0 decimals)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad
 
   [ok  ] supply: balances add up to totalSupply() = 13496
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
-  [info] state root: signed by the state validators
+  [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
 ```
 
 12 seconds. Contract holders (marketplaces, pools, bridges) are named, so you can drop them with
@@ -75,7 +75,7 @@ The big ones work the same way. All 112,064 GAS holders, 2 minutes on the public
 $ n3-snapshot holders GAS --height 14831000 --top 5 --csv gas.csv -q
 GasToken (GAS, NEP-17, 8 decimals)  0xd2a4cff31913016155e38e474a2c06d08be276cf
   block      14,831,000  2026-11-12 09:47:24Z  0x5657245743d1c7d0d1e8c1cb658aa0e29f443628fa2e7509d0108b981efdd9f2
-  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signed)
+  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signature verified)
   storage    prefix 0x14 + account, value struct:0
   holders    112,064 (113 contract(s)), sum 92331776.61621512
   digest     f1615f7ba07a6c8c1789e592cb772a814c418bab64b87b86bae001ad267a3d0f
@@ -90,7 +90,7 @@ GasToken (GAS, NEP-17, 8 decimals)  0xd2a4cff31913016155e38e474a2c06d08be276cf
 
   [ok  ] supply: balances add up to totalSupply() = 92331776.61621512
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
-  [info] state root: signed by the state validators
+  [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
 ```
 
 Amounts are exact decimal strings; nothing goes through a float.
@@ -138,11 +138,11 @@ NEO votes at block 14,831,000 (2026-11-12 09:47:24Z), state root 0x33d696884f1cf
 
   [ok  ] supply: balances add up to totalSupply() = 100000000
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
-  [info] state root: signed by the state validators
+  [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
   [ok  ] candidate votes: account-level sums match getCandidates() for all 39 registered candidate(s)
 ```
 
-33 seconds. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
+About 30 seconds. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
 `getCandidates()`; it only exists in the per-account data. `--json` gives the whole table, and
 `holders NEO --csv` gives each account's vote in a `vote` column.
 
@@ -187,7 +187,10 @@ Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before
 ## How it works
 
 1. `getstateroot H`: the state root of block H commits to every storage item of every contract after that block.
-   Recent roots are signed by the state validators, and the tool says whether this one is.
+   The root carries an m-of-n signature of the state validators. The tool checks it: it rebuilds the signed message,
+   verifies each secp256r1 signature (pure Python, no dependencies) and checks that the keys are the ones
+   RoleManagement designated for that block. A root that fails is an error; a root with no signature on the node
+   (some old blocks) is reported as such.
 2. `findstates root token prefix`: reads the token's storage at that root, 100 items a page. Big maps are split
    into 256 key shards and paged in JSON-RPC batches spread over the endpoints (mainnet1-5.neo.coz.io by default).
 3. Which map holds the balances? Candidate maps are key families `PREFIX + 20-byte account`, with the value either
@@ -200,6 +203,11 @@ Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before
 5. Contract holders are found from ContractManagement's id-to-hash map at the same root.
 
 The `digest` is sha256 over `script_hash,balance` lines sorted by hash: equal digests mean identical snapshots.
+
+What is and isn't proven: the root signature proves which state the validators agreed on at block H; the
+`totalSupply()` and `balanceOf()` checks prove the storage reads are complete and consistent with the contract's own
+code. The storage pages themselves come from the node you query (the Merkle proofs `findstates` returns are not
+checked yet), so for a high-stakes snapshot run it against two independent nodes with `--rpc` and compare digests.
 
 [TUTORIAL.md](TUTORIAL.md) walks through the technique with curl and a few lines of Python, if you want to do it
 in another language.
@@ -215,7 +223,7 @@ in another language.
 | `--spot-checks N` | holders re-checked with `balanceOf` (default 20) |
 | `--prefix HEX --decoder int\|struct:N` | the balance map, if auto-detection fails |
 | `--rpc URL` (repeat) | your own node(s); they must serve `findstates` on old roots (see Limits) |
-| `--network testnet` | testnet (default endpoints: testnet1/2.neo.coz.io) |
+| `--network testnet` | testnet (default endpoints: testnet1/2.neo.coz.io). Its historic calls are slower: `votes` took 2 min 19 s on 2026-11-12 (5,711 holders, all checks ok) |
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 error.
 

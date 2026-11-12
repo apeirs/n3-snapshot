@@ -62,6 +62,7 @@ def snapshot_dict(s: Snapshot) -> dict[str, Any]:
         "block_time": _when(s.block_time),
         "state_root": s.state_root,
         "state_root_signed": s.root_signed,
+        "state_root_check": s.root_check,
         "token": {
             "hash": t.hash,
             "name": t.name,
@@ -118,7 +119,7 @@ def print_snapshot(s: Snapshot, top: int) -> None:
     t = s.token
     print(f"{t.name} ({t.symbol}, {t.kind}, {t.decimals} decimals)  {t.hash}")
     print(f"  block      {s.height:,}  {_when(s.block_time)}  {s.block_hash}")
-    print(f"  state root {s.state_root}  ({'signed' if s.root_signed else 'unsigned'})")
+    print(f"  state root {s.state_root}  ({'signature verified' if s.root_signed else 'no signature on this node'})")
     print(f"  storage    {s.layout.describe()}")
     contracts = sum(1 for h in s.holders if h.is_contract)
     print(f"  holders    {len(s.holders):,} ({contracts} contract(s)), sum {format_amount(s.total, t.decimals)}")
