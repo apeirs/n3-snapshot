@@ -1,0 +1,243 @@
+# n3-snapshot
+
+Every holder of any Neo N3 token at any block height, cross-checked against the chain, from public RPC only.
+Plus the NEO governance vote tally rebuilt from every account, exact airdrop splits, and snapshot diffs.
+
+```
+pip install git+https://github.com/apeirs/n3-snapshot
+n3-snapshot holders GAS --at 2026-11-01T00:00Z --csv gas-holders.csv
+```
+
+No keys, no indexer, no database, no dependencies beyond the Python standard library (3.10+).
+
+## Why
+
+"Who held token X at block H?" comes up whenever a Neo project runs an airdrop, a holder vote or a reward
+round, and today every team answers it with its own script:
+
+- The GrantShares proposal [AxLabs/grantshares#133](https://github.com/AxLabs/grantshares/issues/133)
+  ("Airdrop for Neoverse holders") collects holders "during a snapshot" with the team's own script.
+- The open governance proposals ask for tokenholder authorization and voting
+  ([neo-project/proposals#225](https://github.com/neo-project/proposals/issues/225),
+  [neo#4531](https://github.com/neo-project/neo/issues/4531), [neo#4526](https://github.com/neo-project/neo/issues/4526),
+  [neo#4467](https://github.com/neo-project/neo/issues/4467)). Any of those needs a holder and vote snapshot that
+  anyone can reproduce at a fixed block.
+- Explorers show a token's current state, and N3 has no "list the holders of X" RPC. Rebuilding balances from
+  Transfer events needs an indexer and a full replay of the chain.
+
+`n3-snapshot` reads balances straight out of the token's storage at the state root of block H, works out which
+storage map holds them by itself, and then proves the result against the token's own `totalSupply()` and
+`balanceOf()` at the same block. Two people who run it at the same height get the same digest.
+
+## Output (real, mainnet, 2026-11-12)
+
+### `holders`: any NEP-17 or NEP-11 token
+
+```
+$ n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --height 14831000 --top 10 --json neoverse.json
+Neoverse at block 14,831,000, state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e
+  balance map: prefix 0x01 + account (int), 4 account(s) matched balanceOf
+  balances: 1,743 entries read, 0 shard(s) still paging
+  1,743 holder(s) with a balance, 0 zero entries
+  759 deployed contract(s) at this root, to label contract holders
+wrote neoverse.json
+Neoverse (N3, NEP-11, 0 decimals)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad
+  block      14,831,000  2026-11-12 09:47:24Z  0x5657245743d1c7d0d1e8c1cb658aa0e29f443628fa2e7509d0108b981efdd9f2
+  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signed)
+  storage    prefix 0x01 + account, value int
+  holders    1,743 (4 contract(s)), sum 13496
+  digest     3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
+
+     #  address                             balance     share
+     1  NSuyiLqEfEQZsLJawCbmXW154StRUwdWoM     5999   44.450%
+     2  Ndr9zZP9R2bzHN62skQMEpQufLYuGXBucV      506    3.749%  contract: GhostMarket
+     3  NXYbTDAvfAAEjgVGN8cBRjg2oQH7sAmRBk      413    3.060%
+     4  NZTWtsD9CDGP29FQuaJap3HxYiD7xCwdJc      194    1.437%
+     5  NgU9QWiUhkDSexsuPBHZ9xYKXKU6dx3p5L      157    1.163%
+     6  NcYfKwepdnNos2CB55EPL5uiJ7LrXiuDVm      133    0.985%
+     7  NNNNwjx1VSrJP2YQ7GDmN8XM12znVTQcNf      130    0.963%
+     8  NLT2zKnuQAWNUdbQTwE8F37Db5rbYZUKNs       94    0.697%
+     9  NNwbhfMwhoqZDyewrbsbopYaTLWshbZvwN       90    0.667%
+    10  NSjPFvPfL6BoNbQ9P9T8Dso1gbJT1TYDnt       83    0.615%
+  … 1,733 more (use --csv or --json for the full list)
+
+  [ok  ] supply: balances add up to totalSupply() = 13496
+  [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [info] state root: signed by the state validators
+```
+
+12 seconds. Contract holders (marketplaces, pools, bridges) are named, so you can drop them with
+`--exclude-contracts`. The exit code is 1 if a check fails, so a script can stop before it pays anyone.
+
+The big ones work the same way. All 112,064 GAS holders, 2 minutes on the public COZ nodes:
+
+```
+$ n3-snapshot holders GAS --height 14831000 --top 5 --csv gas.csv -q
+GasToken (GAS, NEP-17, 8 decimals)  0xd2a4cff31913016155e38e474a2c06d08be276cf
+  block      14,831,000  2026-11-12 09:47:24Z  0x5657245743d1c7d0d1e8c1cb658aa0e29f443628fa2e7509d0108b981efdd9f2
+  state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e  (signed)
+  storage    prefix 0x14 + account, value struct:0
+  holders    112,064 (113 contract(s)), sum 92331776.61621512
+  digest     f1615f7ba07a6c8c1789e592cb772a814c418bab64b87b86bae001ad267a3d0f
+
+     #  address                                       balance     share
+     1  NhWXj9JfCsF4X6v5ahzHrRH8PQHnrfB8FT  31527577.15966849   34.146%
+     2  NVg7LjGcUSrgxgjX3zEgqaksfMaiS8Z6e1  29333840.73360406   31.770%
+     3  NNQ7K2a7YBujyKeRjxPjAg2tdJcMtSz3J5   7831082.72650939    8.481%
+     4  Nhvpo1kz1iv8KuBB1KGAbUxHet4V1Gzz4u    2450496.8652515    2.654%
+     5  NV17k94y5JS4mBjETmeKyHs3y3kxEfiRsM   2280734.73978007    2.470%
+  … 112,059 more (use --csv or --json for the full list)
+
+  [ok  ] supply: balances add up to totalSupply() = 92331776.61621512
+  [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [info] state root: signed by the state validators
+```
+
+Amounts are exact decimal strings; nothing goes through a float.
+
+### `holders --at`: a snapshot at a date
+
+```
+$ n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --at 2026-06-01T00:00Z --json june.json --top 0
+  searching blocks 9,887,812..10,337,258
+  searching blocks 10,310,001..10,323,620
+  searching blocks 10,316,181..10,316,593
+  searching blocks 10,316,229..10,316,241
+  searching blocks 10,316,232..10,316,233
+last block at or before 2026-06-01T00:00Z: 10,316,232 (2026-05-31 23:59:58Z)
+…
+  holders    1,742 (4 contract(s)), sum 13496
+  digest     fdadf96cdf760391fd4ab6f481f9d56e2a8d72f055c3d7876711b1be4f607ed0
+```
+
+`n3-snapshot height 2026-11-01T00:00Z` prints just the block (`14522089 2026-10-31 23:59:57Z`, 2.4 s), if you want to
+announce the snapshot block before you take it.
+
+### `votes`: NEO governance, bottom-up
+
+Each NEO account stores the candidate it votes for. `votes` reads all of them at one block, adds them up per
+candidate and checks the sums against `NeoToken.getCandidates()` at the same block:
+
+```
+$ n3-snapshot votes --height 14831000 --top 10
+NEO votes at block 14,831,000 (2026-11-12 09:47:24Z), state root 0x33d696884f1cfe6e15762986c6252637d985053bc810c6c0470aa93b0694cf8e
+  25,005 NEO holders, 4,208 voting with 28,908,576 of 100,000,000 NEO (28.91%)
+
+    #  candidate (public key)                                                       NEO   voters    share  status
+    1  03b209fd4f53a7170ea4444e0cb0a6bb6a53c2bd016926989cf85f9b0fba17a70c     3,108,373      154   10.75%  council
+    2  03d9e8b16bd9b22d3345d6d4cde31be1c3e1d161532e3d0ccecb95ece2eb58336e     2,218,809      220    7.68%  council
+    3  0239a37436652f41b3b802ca44cbcb7d65d3aa0b88c9a0380243bdbe1aaa5cb35b     2,090,423      109    7.23%  council
+    4  036eaee5b856e29a030307630bbaf0a63534c011af1c2c96782d36ebfb37d2ebb0     2,053,288       15    7.10%  council
+    5  02a93d383ad82bb2b85943c83fbb297321bb37fcca1f8c1eb189ffd2b67466d58a     1,914,006       43    6.62%  council
+    6  029b46bf20b19fb3da1a4591bac09acd86c460ae29cb74c7634d658702205ec2f7     1,911,575       51    6.61%  council
+    7  0362087e1f9ae6e7d0c1d05bbd17a724e0d5f92662e766980e47a5194d22c8fa80     1,849,012       62    6.40%  council
+    8  02946248f71bdf14933e6735da9867e81cc9eea0b5895329aa7f71e7745cf40659     1,134,754      724    3.93%  council
+    9  02517f552c23de3574dba40d9d0de0280a5a0170a209f0386aa84c09caab95e830     1,041,818       21    3.60%  council
+   10  0389ba00856f58bdc2b7c3fd6c2e73ed4829252f38083c1e295574ca599e93fe82     1,022,224       23    3.54%  council
+  … 30 more
+
+  [ok  ] supply: balances add up to totalSupply() = 100000000
+  [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [info] state root: signed by the state validators
+  [ok  ] candidate votes: account-level sums match getCandidates() for all 39 registered candidate(s)
+```
+
+33 seconds. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
+`getCandidates()`; it only exists in the per-account data. `--json` gives the whole table, and
+`holders NEO --csv` gives each account's vote in a `vote` column.
+
+### `alloc`: exact airdrop amounts
+
+```
+$ n3-snapshot alloc neoverse.json --total 50000 --decimals 8 --exclude-contracts --cap 2500 -o airdrop.csv
+1,739 recipient(s) of 1,743 holder(s) (4 excluded), total 50000 exactly, snapshot block 14,831,000 digest 3a7cb380da72591a…
+$ head -4 airdrop.csv
+address,amount_raw,amount
+NSuyiLqEfEQZsLJawCbmXW154StRUwdWoM,250000000000,2500
+NXYbTDAvfAAEjgVGN8cBRjg2oQH7sAmRBk,250000000000,2500
+NZTWtsD9CDGP29FQuaJap3HxYiD7xCwdJc,133649724434,1336.49724434
+```
+
+Pro-rata (default) or `--mode equal`, with `--min-balance`, `--cap` (what a capped holder can't take is spread over
+the rest), `--exclude-contracts` and `--exclude FILE`. Amounts are integers in the airdropped token's smallest unit,
+rounded by largest remainder, so they always add up to `--total` exactly and the same snapshot always gives the same
+file.
+
+### `diff`: what changed between two snapshots
+
+```
+$ n3-snapshot diff june.json neoverse.json
+block 10,316,232 -> block 14,831,000: 1,742 -> 1,743 holders, 2 new, 1 gone, 3 changed
+
+  new holders:
+    NgNTp881vRM6wKSbSkshXXaGsJCTT42FGV  +1
+    NPzd4m7jo7bEM5KYX1AZwjhmwqegSNQ1wm  +1
+
+  gone (balance now 0):
+    NYa41ygtjrxRbNmocqpdwyaFRhD6ABTgZB  -1
+
+  largest changes:
+    Ndr9zZP9R2bzHN62skQMEpQufLYuGXBucV  -1
+    NUZrLVpuTvBvGmpZwopZGceBpHtjqvaMK2  -1
+    NNrDa7qV7HP2jFYtnhCU77y7wutyhWHL9P  +1
+```
+
+Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before a vote.
+
+## How it works
+
+1. `getstateroot H`: the state root of block H commits to every storage item of every contract after that block.
+   Recent roots are signed by the state validators, and the tool says whether this one is.
+2. `findstates root token prefix`: reads the token's storage at that root, 100 items a page. Big maps are split
+   into 256 key shards and paged in JSON-RPC batches spread over the endpoints (mainnet1-5.neo.coz.io by default).
+3. Which map holds the balances? Candidate maps are key families `PREFIX + 20-byte account`, with the value either
+   an integer or a serialized struct. A few accounts from each candidate are checked with `balanceOf` run against
+   the same block (`invokefunctionhistoric`). The map and field that match are the balance map, so no per-token
+   configuration is needed. This finds NEO and GAS (`0x14`, struct field 0), tokens built on the C# devpack's
+   `Nep17Token`/`Nep11Token` (`0x01`, plain integer, e.g. Neoverse) and custom layouts with longer prefixes.
+4. Checks at the same block: the balances must add up to `totalSupply()`, and a random sample of holders (seeded by
+   the state root, so it is reproducible) is re-checked with `balanceOf`.
+5. Contract holders are found from ContractManagement's id-to-hash map at the same root.
+
+The `digest` is sha256 over `script_hash,balance` lines sorted by hash: equal digests mean identical snapshots.
+
+[TUTORIAL.md](TUTORIAL.md) walks through the technique with curl and a few lines of Python, if you want to do it
+in another language.
+
+## Options
+
+| | |
+|---|---|
+| `--height N` / `--at TIME` | which block (default: the newest block with a state root) |
+| `--csv FILE`, `--json FILE` | full output; `--json -` writes only JSON to stdout |
+| `--min AMOUNT` | drop holders below a balance, in token units |
+| `--exclude-contracts`, `--no-contracts` | drop contract holders / skip naming them |
+| `--spot-checks N` | holders re-checked with `balanceOf` (default 20) |
+| `--prefix HEX --decoder int\|struct:N` | the balance map, if auto-detection fails |
+| `--rpc URL` (repeat) | your own node(s); they must serve `findstates` on old roots (see Limits) |
+| `--network testnet` | testnet (default endpoints: testnet1/2.neo.coz.io) |
+
+Exit codes: 0 all checks passed, 1 a check failed, 2 error.
+
+## Limits
+
+- The node must serve `findstates` on historic state roots (neo-cli's StateService with `FullState`, or a NeoGo
+  node that does not use `KeepOnlyLatestState`). The public COZ nodes do: block 500,000 works.
+- Auto-detection needs balances stored as `PREFIX + account -> amount` (or a struct holding it). Every token checked
+  so far does; for one that doesn't, the error lists the maps it tried, and `--prefix/--decoder` lets you name it.
+- NEP-11 snapshots count tokens per holder. Divisible NEP-11 is counted in its smallest unit.
+- A token whose `balanceOf` is computed rather than stored (rebasing, interest-bearing) fails layout detection or
+  the `balanceOf` check instead of giving a wrong answer.
+
+## Development
+
+```
+PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v      # offline, recorded mainnet fixtures
+N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v   # against public mainnet RPC
+```
+
+CI runs the offline tests on Python 3.10 to 3.14 and the live tests weekly.
+
+## License
+
+Apache-2.0
