@@ -341,7 +341,7 @@ def _net_opts(p: argparse.ArgumentParser) -> None:
 
 def _at_opts(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("which block")
-    g.add_argument("--height", type=int, help="block index (default: the latest block with a state root)")
+    g.add_argument("--height", type=int, help="block index (default: the latest block with a signed state root)")
     g.add_argument("--at", metavar="TIME", help="the last block at or before this UTC time, e.g. 2026-11-01T00:00Z")
 
 

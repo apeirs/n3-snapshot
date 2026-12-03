@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "n3-snapshot"
-version = "0.2.0"
+version = "0.2.1"
 description = "Verifiable NEP-17 / NEP-11 holder snapshots and NEO vote tallies for Neo N3 at any block, from public RPC"
 readme = "README.md"
 license = "Apache-2.0"

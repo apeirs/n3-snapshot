@@ -140,6 +140,36 @@ class Holders(unittest.TestCase):
         self.assertEqual(j["left"][0]["address"], d["holders"][0]["address"])
 
 
+class ReadmeOutput(unittest.TestCase):
+    """The README's Neoverse and alloc blocks, replayed: every line it shows must still be printed."""
+
+    @staticmethod
+    def block(command):
+        with open(os.path.join(os.path.dirname(FIX), "..", "README.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        start = text.index("$ " + command + "\n") + len(command) + 3
+        end = min(text.index("```", start), text.find("\n$ ", start) % len(text))  # this command's output only
+        return [ln for ln in text[start:end].splitlines() if ln.strip()]
+
+    def test_holders_and_alloc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            snap, alloc = os.path.join(tmp, "neoverse.json"), os.path.join(tmp, "airdrop.csv")
+            _c, out, err = run("holders", NEOVERSE, "--height", str(HEIGHT), "--top", "10", "--json", snap,
+                               "--replay", TAPE)
+            shown = self.block(f"n3-snapshot holders {NEOVERSE} --height {HEIGHT} --top 10 --json neoverse.json")
+            got = (err + out).replace(snap, "neoverse.json").splitlines()
+            for line in shown:
+                self.assertIn(line, got)
+            _c, out, err = run("alloc", snap, "--total", "50000", "--decimals", "8", "--exclude-contracts",
+                             "--cap", "2500", "-o", alloc)
+            shown = self.block("n3-snapshot alloc neoverse.json --total 50000 --decimals 8 --exclude-contracts "
+                               "--cap 2500 -o airdrop.csv")
+            self.assertEqual((err + out).splitlines(), shown)
+            with open(alloc) as fh:
+                head = [next(fh).rstrip("\n") for _ in range(4)]
+            self.assertEqual(head, self.block("head -4 airdrop.csv")[:4])
+
+
 class Other(unittest.TestCase):
     def test_height(self):
         code, out, _ = run("height", "2026-11-01T00:00Z", "--replay", os.path.join(FIX, "height-20261101.json"), "-q")

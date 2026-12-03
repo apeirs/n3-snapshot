@@ -114,6 +114,7 @@ last block at or before 2026-06-01T00:00Z: 10,316,232 (2026-05-31 23:59:58Z)
   digest     fdadf96cdf760391fd4ab6f481f9d56e2a8d72f055c3d7876711b1be4f607ed0
 ```
 
+The `searching` ranges depend on the chain tip when you run it; the block found does not.
 `n3-snapshot height 2026-11-01T00:00Z` prints just the block (`14522089 2026-10-31 23:59:57Z`, 2.4 s), if you want to
 announce the snapshot block before you take it.
 
@@ -229,7 +230,7 @@ in another language.
 
 | | |
 |---|---|
-| `--height N` / `--at TIME` | which block (default: the newest block with a state root) |
+| `--height N` / `--at TIME` | which block (default: the newest block whose state root is signed; the very newest root usually is not yet) |
 | `--csv FILE`, `--json FILE` | full output; `--json -` writes only JSON to stdout |
 | `--min AMOUNT` | drop holders below a balance, in token units |
 | `--exclude-contracts`, `--no-contracts` | drop contract holders / skip naming them |

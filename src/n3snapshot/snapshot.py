@@ -182,10 +182,17 @@ def resolve(rpc: Any, ref: str) -> dict[str, Any]:
         raise SnapshotError(f"unknown contract {ref!r}: {exc}") from None
 
 
-def chain_tip(rpc: Any) -> int:
-    """Highest block whose state root the node has (local root index)."""
+def chain_tip(rpc: Any) -> tuple[int, int]:
+    """(newest block whose state root the node has, newest one whose root the state validators have signed).
+
+    The newest local root is usually not signed yet, so it is not the default: a snapshot there could not be
+    checked against the validators' signature.
+    """
     st = rpc.call("getstateheight")
-    return int(st["localrootindex"])
+    local = int(st["localrootindex"])
+    signed = st.get("validatedrootindex")
+    signed = int(signed) if signed is not None and int(signed) >= 0 else local
+    return local, min(local, signed)
 
 
 def root_at(rpc: Any, height: int) -> dict[str, Any]:
@@ -413,9 +420,9 @@ def take(
     if token.kind == "?":
         raise SnapshotError(f"{token.name} ({contract}) does not declare NEP-17 or NEP-11")
 
-    tip = chain_tip(rpc)
+    tip, signed_tip = chain_tip(rpc)
     if height is None:
-        height = tip
+        height = signed_tip
     if height > tip:
         raise SnapshotError(f"block {height} is past the node's latest state root ({tip})")
     sr = root_at(rpc, height)

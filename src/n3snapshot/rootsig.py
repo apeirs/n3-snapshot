@@ -161,7 +161,7 @@ def check_state_root(rpc: Any, state_root: dict[str, Any]) -> tuple[bool | None,
     """(ok, detail) for a getstateroot result. ok is None when there is no witness to check."""
     ws = state_root.get("witnesses") or []
     if not ws:
-        return None, "this node has no state validator signature for this root (common for old blocks)"
+        return None, "this node has no state validator signature for this root (common for old blocks and the newest one)"
     index, root = int(state_root["index"]), state_root["roothash"]
     try:
         network = int(rpc.call("getversion")["protocol"]["network"])

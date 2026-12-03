@@ -151,5 +151,24 @@ class MainnetFixture(unittest.TestCase):
         self.assertEqual(names["Ndr9zZP9R2bzHN62skQMEpQufLYuGXBucV"], "GhostMarket")
 
 
+class DefaultHeight(unittest.TestCase):
+    """No --height: the newest root the node has is usually not signed yet, so the default is the newest signed one.
+
+    Recorded from mainnet on 2026-12-03 (Flamboyant Flamingos, getstateheight local 15,410,851, validated
+    15,410,849). 0.2.0 took the local index and printed "no signature on this node" on every default run.
+    """
+
+    def test_default_is_newest_signed_root(self):
+        snap = take(replay("ff-default.json"), "0xa35233a13081335bec2b56db16903b07f07bf1a6", mark_contracts=False)
+        self.assertEqual(snap.height, 15410849)
+        self.assertTrue(snap.root_signed)
+        self.assertTrue(snap.ok())
+        self.assertEqual((len(snap.holders), snap.total), (64, 100))
+
+    def test_fake_node(self):
+        node = int_token(5)  # getstateheight: local 1000, validated 999
+        self.assertEqual(take(node, node.TOKEN, mark_contracts=False).height, 999)
+
+
 if __name__ == "__main__":
     unittest.main()
