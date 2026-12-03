@@ -1,6 +1,7 @@
 # n3-snapshot
 
-Every holder of any Neo N3 token at any block height, cross-checked against the chain, from public RPC only.
+Every holder of any Neo N3 token at any block height, Merkle-proven against the signed state root, from public RPC
+only: the node you ask does not have to be trusted.
 Plus the NEO governance vote tally rebuilt from every account, exact airdrop splits, and snapshot diffs.
 
 ```
@@ -26,8 +27,9 @@ round, and today every team answers it with its own script:
   Transfer events needs an indexer and a full replay of the chain.
 
 `n3-snapshot` reads balances straight out of the token's storage at the state root of block H, works out which
-storage map holds them by itself, and then proves the result against the token's own `totalSupply()` and
-`balanceOf()` at the same block. Two people who run it at the same height get the same digest.
+storage map holds them by itself, and rebuilds that map's part of the state trie to prove that no holder is missing,
+added or altered. It then cross-checks the result against the token's own `totalSupply()` and `balanceOf()` at the
+same block. Two people who run it at the same height get the same digest.
 
 ## Output (real, mainnet, 2026-11-12)
 
@@ -63,13 +65,14 @@ Neoverse (N3, NEP-11, 0 decimals)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad
 
   [ok  ] supply: balances add up to totalSupply() = 13496
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [ok  ] storage proof: 1,743 balance entries and 769 contract registry entries rebuilt into the state root's Merkle trie: complete and unaltered
   [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
 ```
 
-12 seconds. Contract holders (marketplaces, pools, bridges) are named, so you can drop them with
+About 30 seconds. Contract holders (marketplaces, pools, bridges) are named, so you can drop them with
 `--exclude-contracts`. The exit code is 1 if a check fails, so a script can stop before it pays anyone.
 
-The big ones work the same way. All 112,064 GAS holders, 2 minutes on the public COZ nodes:
+The big ones work the same way. All 112,064 GAS holders, about 4 minutes on the public COZ nodes:
 
 ```
 $ n3-snapshot holders GAS --height 14831000 --top 5 --csv gas.csv -q
@@ -90,6 +93,7 @@ GasToken (GAS, NEP-17, 8 decimals)  0xd2a4cff31913016155e38e474a2c06d08be276cf
 
   [ok  ] supply: balances add up to totalSupply() = 92331776.61621512
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [ok  ] storage proof: 112,064 balance entries and 769 contract registry entries rebuilt into the state root's Merkle trie: complete and unaltered
   [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
 ```
 
@@ -138,11 +142,12 @@ NEO votes at block 14,831,000 (2026-11-12 09:47:24Z), state root 0x33d696884f1cf
 
   [ok  ] supply: balances add up to totalSupply() = 100000000
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
+  [ok  ] storage proof: 25,005 balance entries rebuilt into the state root's Merkle trie: complete and unaltered
   [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
   [ok  ] candidate votes: account-level sums match getCandidates() for all 39 registered candidate(s)
 ```
 
-About 30 seconds. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
+About a minute. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
 `getCandidates()`; it only exists in the per-account data. `--json` gives the whole table, and
 `holders NEO --csv` gives each account's vote in a `vote` column.
 
@@ -198,16 +203,24 @@ Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before
    the same block (`invokefunctionhistoric`). The map and field that match are the balance map, so no per-token
    configuration is needed. This finds NEO and GAS (`0x14`, struct field 0), tokens built on the C# devpack's
    `Nep17Token`/`Nep11Token` (`0x01`, plain integer, e.g. Neoverse) and custom layouts with longer prefixes.
-4. Checks at the same block: the balances must add up to `totalSupply()`, and a random sample of holders (seeded by
+4. Storage proof: N3 keeps all contract storage in one Merkle Patricia Trie keyed by `contract id + key`, and the
+   state root is the hash of its root node. Every key under the balance prefix sits below one node of that trie.
+   The tool takes the path from the root down to that node from one `getproof` answer (each node checked by hash),
+   rebuilds that subtrie from all the entries `findstates` returned, and requires the two hashes to be equal. So
+   the node cannot leave out a holder, add one or change a balance without the check failing. Pure Python,
+   [`mpt.py`](src/n3snapshot/mpt.py), about 200 lines.
+5. Checks at the same block: the balances must add up to `totalSupply()`, and a random sample of holders (seeded by
    the state root, so it is reproducible) is re-checked with `balanceOf`.
-5. Contract holders are found from ContractManagement's id-to-hash map at the same root.
+6. Contract holders are found from ContractManagement's id-to-hash map at the same root, proven the same way.
 
 The `digest` is sha256 over `script_hash,balance` lines sorted by hash: equal digests mean identical snapshots.
 
-What is and isn't proven: the root signature proves which state the validators agreed on at block H; the
-`totalSupply()` and `balanceOf()` checks prove the storage reads are complete and consistent with the contract's own
-code. The storage pages themselves come from the node you query (the Merkle proofs `findstates` returns are not
-checked yet), so for a high-stakes snapshot run it against two independent nodes with `--rpc` and compare digests.
+What is and isn't proven: the root signature proves which state the validators agreed on at block H, and the
+storage proof proves that the balance map read from the node is exactly the one under that root: no entry missing,
+added or altered. So the holder list does not depend on trusting the RPC node. The `totalSupply()` and
+`balanceOf()` checks add that the contract's own code agrees with the map; those answers do come from the node's
+VM (historic invocations carry no proof). Before 0.2.0 the storage was taken on trust; a node that hid a holder and
+lowered `totalSupply()` by the same amount passed every check (see `tests/test_mpt.py`, `LyingNode`).
 
 [TUTORIAL.md](TUTORIAL.md) walks through the technique with curl and a few lines of Python, if you want to do it
 in another language.

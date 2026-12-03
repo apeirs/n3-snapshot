@@ -135,7 +135,7 @@ def _slim(method: str, result: Any) -> Any:
     if method == "getblockheader" and isinstance(result, dict):
         return {k: result[k] for k in ("hash", "index", "time") if k in result}
     if method == "getcontractstate" and isinstance(result, dict):
-        return {"hash": result.get("hash"), "manifest": {k: (result.get("manifest") or {}).get(k) for k in ("name", "supportedstandards")}}
+        return {"id": result.get("id"), "hash": result.get("hash"), "manifest": {k: (result.get("manifest") or {}).get(k) for k in ("name", "supportedstandards")}}
     return result
 
 

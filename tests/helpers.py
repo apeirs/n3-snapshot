@@ -7,6 +7,7 @@ import hashlib
 import os
 from typing import Any
 
+from n3snapshot import mpt
 from n3snapshot.codec import int_to_le, le_to_hash
 from n3snapshot.rpc import ReplayRpc, RpcError
 
@@ -59,6 +60,36 @@ class FakeNode:
         self.contracts = list(contracts)  # little-endian hashes registered in ContractManagement
         self.calls = 0
         self.lie = {}  # account -> wrong balanceOf answer, to test the spot checks
+        self.hide: set[bytes] = set()  # token storage keys findstates leaves out, to test the storage proof
+
+    TOKEN_ID = 7
+    CM_ID = -1
+
+    def _trie(self) -> tuple[str, dict[bytes, bytes]]:
+        """The real MPT over both contracts' storage: (root hash as the RPC shows it, nodes by hash)."""
+        items = [(self.TOKEN_ID, k, v) for k, v in self.storage.items()]
+        items += [(self.CM_ID, k, v) for k, v in self._cm_storage().items()]
+        nodes: dict[bytes, bytes] = {}
+        root = mpt.subtrie_hash(
+            [(mpt.nibbles(i.to_bytes(4, "little", signed=True) + k), v) for i, k, v in items], nodes)
+        return "0x" + root[::-1].hex(), nodes
+
+    def _proof(self, cid: int, key: bytes) -> str:
+        """getproof: var-bytes storage key, then the nodes from the root down to the key's leaf."""
+        root_hex, nodes = self._trie()
+        full = cid.to_bytes(4, "little", signed=True) + key
+        path, ref, d, out = mpt.nibbles(full), bytes.fromhex(root_hex[2:])[::-1], 0, []
+        while True:
+            node = nodes[ref]
+            out.append(node)
+            kind, body = mpt._decode(node)
+            if kind == mpt.BRANCH:
+                ref, d = (body[path[d]], d + 1) if d < len(path) else (body[16], d)
+            elif kind == mpt.EXTENSION:
+                ref, d = body[1], d + len(body[0])
+            else:
+                break
+        return b64(mpt._var(full) + bytes([len(out)]) + b"".join(mpt._var(n) for n in out))
 
     def _cm_storage(self) -> dict[bytes, bytes]:
         return {b"\x0c" + i.to_bytes(4, "big"): h for i, h in enumerate(self.contracts, 1)}
@@ -67,26 +98,30 @@ class FakeNode:
         if method == "getcontractstate":
             if p[0] != self.TOKEN:
                 if p[0] in [le_to_hash(c) for c in self.contracts]:
-                    return {"hash": p[0], "manifest": {"name": "SomePool", "supportedstandards": []}}
+                    return {"id": 99, "hash": p[0], "manifest": {"name": "SomePool", "supportedstandards": []}}
                 return RpcError("Unknown contract")
-            return {"hash": self.TOKEN, "manifest": {"name": self.name, "supportedstandards": self.standards}}
+            return {"id": self.TOKEN_ID, "hash": self.TOKEN, "manifest": {"name": self.name, "supportedstandards": self.standards}}
         if method == "getstateheight":
             return {"localrootindex": 1000, "validatedrootindex": 999}
         if method == "getstateroot":
-            return {"version": 0, "index": p[0], "roothash": "0x" + "11" * 32, "witnesses": []}
+            return {"version": 0, "index": p[0], "roothash": self._trie()[0], "witnesses": []}
         if method == "getblockheader":
             return {"hash": "0x" + "22" * 32, "index": p[0], "time": 1_700_000_000_000}
         if method == "findstates":
             _root, contract, prefix, start, count = p
             store = self.storage if contract == self.TOKEN else self._cm_storage()
             pre = base64.b64decode(prefix)
-            keys = [k for k in store if k.startswith(pre)]
+            keys = [k for k in store if k.startswith(pre) and not (store is self.storage and k in self.hide)]
             if start:
                 s = base64.b64decode(start)
                 keys = [k for k in keys if k > s]
             n = min(count, self.page)
             return {"results": [{"key": b64(k), "value": b64(store[k])} for k in keys[:n]],
                     "truncated": len(keys) > n}
+        if method == "getproof":
+            _root, contract, key = p
+            cid = self.TOKEN_ID if contract == self.TOKEN else self.CM_ID
+            return self._proof(cid, base64.b64decode(key))
         if method == "invokefunctionhistoric":
             _h, contract, fn, args = p
             if fn == "balanceOf":

@@ -27,6 +27,7 @@ class LiveTests(unittest.TestCase):
         s = take(self.rpc, NEOVERSE, height=HEIGHT)
         self.assertEqual(s.digest(), "3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9")
         self.assertTrue(s.ok(), s.checks)
+        self.assertTrue(s.proof.ok, s.proof)  # balance map and contract list proven against the root
 
     def test_neo_at_tip_adds_up_and_votes_match(self):
         s = take(self.rpc, NEO_TOKEN, mark_contracts=False)
@@ -37,6 +38,7 @@ class LiveTests(unittest.TestCase):
     def test_gas_old_block(self):
         s = take(self.rpc, GAS_TOKEN, height=500_000, mark_contracts=False, spot_checks=10)
         self.assertTrue(s.ok(), s.checks)
+        self.assertTrue(s.proof.ok, s.proof)
 
     def test_height(self):
         self.assertEqual(block_at(self.rpc, "2026-11-01T00:00Z")[0], 14522089)

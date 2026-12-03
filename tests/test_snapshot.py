@@ -70,8 +70,9 @@ class Take(unittest.TestCase):
         self.assertEqual(snap.total, node.supply)
         self.assertEqual(snap.holders[0].balance, 250_000)  # sorted biggest first
         self.assertTrue(snap.ok(), snap.checks)
-        self.assertEqual([c.name for c in snap.checks], ["supply", "balanceOf", "state root"])
-        self.assertIs(snap.checks[2].ok, None)  # the fake root has no witnesses
+        self.assertEqual([c.name for c in snap.checks], ["supply", "balanceOf", "storage proof", "state root"])
+        self.assertTrue(snap.checks[2].ok, snap.checks[2].detail)
+        self.assertIs(snap.checks[3].ok, None)  # the fake root has no witnesses
 
     def test_supply_mismatch_fails(self):
         node = int_token(20)
@@ -140,8 +141,9 @@ class MainnetFixture(unittest.TestCase):
         self.assertEqual((s.layout.prefix, s.layout.decoder), (b"\x01", "int"))
         self.assertTrue(s.ok())
         self.assertTrue(s.root_signed)
-        self.assertEqual([c.ok for c in s.checks], [True, True, True])
-        self.assertIn("3 of 4 designated state validators", s.checks[2].detail)
+        self.assertEqual([c.ok for c in s.checks], [True, True, True, True])
+        self.assertIn("1,743 balance entries and 769 contract registry entries", s.checks[2].detail)
+        self.assertIn("3 of 4 designated state validators", s.checks[3].detail)
 
     def test_contract_holders(self):
         names = {h.address: h.contract_name for h in self.snap.holders if h.is_contract}

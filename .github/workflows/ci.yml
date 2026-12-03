@@ -33,6 +33,7 @@ jobs:
           n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --height 14831000 -q \
             --replay tests/fixtures/neoverse-14831000.json --json snap.json > holders.txt
           grep -q "holders    1,743 (4 contract(s)), sum 13496" holders.txt
+          grep -q "\[ok  \] storage proof: 1,743 balance entries" holders.txt
           n3-snapshot alloc snap.json --total 1000 --decimals 8 --exclude-contracts -o alloc.csv
           test "$(wc -l < alloc.csv)" -gt 1000
 

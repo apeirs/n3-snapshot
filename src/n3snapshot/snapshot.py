@@ -10,9 +10,11 @@ How it works
    `PREFIX + 20-byte account`. For each candidate, a few accounts are checked with
    `balanceOf` run against the same block (`invokefunctionhistoric`). The map whose
    values match is the balance map, so no per-contract configuration is needed.
-4. Read the whole balance map, then cross-check: the balances must add up to
-   `totalSupply()` at H, and a seeded random sample of holders is re-checked with
-   `balanceOf` at H.
+4. Read the whole balance map, then check it against the state root: the map is rebuilt
+   as a Merkle Patricia subtrie and its hash must equal the root's node for that prefix
+   (path from `getproof`), so no entry can be missing, added or altered. The balances must
+   also add up to `totalSupply()` at H, and a seeded random sample of holders is re-checked
+   with `balanceOf` at H.
 
 Nothing here signs or sends a transaction.
 """
@@ -39,6 +41,7 @@ from .codec import (
     le_to_hash,
     stack_value,
 )
+from .mpt import ProofError, check_prefix
 from .rootsig import check_state_root
 from .rpc import RpcError
 
@@ -151,6 +154,7 @@ class Snapshot:
     storage_reads: int
     checks: list[Check] = field(default_factory=list)
     root_check: str = ""
+    proof: Check | None = None
 
     @property
     def total(self) -> int:
@@ -280,6 +284,22 @@ class Storage:
         return out
 
 
+def prove(rpc: Any, root: str, contract: str, contract_id: int, prefix: bytes,
+          items: list[tuple[bytes, bytes]]) -> bool | None:
+    """Check that `items` are all of the contract's storage under `prefix` at `root` (see mpt.py).
+
+    True = proven, None = nothing to prove (no items), raises ProofError on a mismatch.
+    """
+    if not items:
+        return None
+    try:
+        proof = b64d(rpc.call("getproof", [root, contract, b64e(items[0][0])]))
+    except RpcError as exc:
+        raise ProofError(f"getproof failed: {exc}") from None
+    check_prefix(root, contract_id, prefix, items, proof)
+    return True
+
+
 # -- layout detection -------------------------------------------------------------------
 def _decoders(value: bytes) -> dict[str, int]:
     """All the ways a storage value could hold an integer balance."""
@@ -350,15 +370,20 @@ def detect_layout(
 
 
 # -- the snapshot ------------------------------------------------------------------------
-def contract_hashes(rpc: Any, root: str, progress: Progress = _quiet) -> set[bytes]:
-    """Every contract deployed at this root (ContractManagement's id -> hash map), plus the natives."""
+def contract_hashes(rpc: Any, root: str, progress: Progress = _quiet) -> tuple[set[bytes], int]:
+    """Every contract deployed at this root (ContractManagement's id -> hash map), plus the natives.
+
+    Also returns the number of map entries proven against the state root (raises ProofError on a mismatch).
+    """
     st = Storage(rpc, root, CONTRACT_MANAGEMENT)
     out = {hash_to_le(h) for h in NATIVE}
-    for k, v in st.find(CONTRACT_HASH_PREFIX, "contracts"):
+    items = st.find(CONTRACT_HASH_PREFIX, "contracts")
+    prove(rpc, root, CONTRACT_MANAGEMENT, -1, CONTRACT_HASH_PREFIX, items)
+    for k, v in items:
         if len(k) == 5 and len(v) == 20:
             out.add(v)
     progress(f"  {len(out) - len(NATIVE):,} deployed contract(s) at this root, to label contract holders")
-    return out
+    return out, len(items)
 
 
 def contract_names(rpc: Any, hashes: list[str]) -> dict[str, str]:
@@ -416,6 +441,13 @@ def take(
         layout = Layout(prefix, decoder or "int", 0)
 
     raw = st.find(layout.prefix, "balances")
+    proved: list[str] = []
+    proof_error = ""
+    try:
+        if prove(rpc, root, contract, int(cs["id"]), layout.prefix, raw):
+            proved.append(f"{len(raw):,} balance entr{'y' if len(raw) == 1 else 'ies'}")
+    except ProofError as exc:
+        proof_error = f"balance map: {exc}"
     holders: list[Holder] = []
     zero = 0
     for k, v in raw:
@@ -437,7 +469,11 @@ def take(
     progress(f"  {len(holders):,} holder(s) with a balance, {zero} zero entr{'y' if zero == 1 else 'ies'}")
 
     if mark_contracts and holders:
-        known = contract_hashes(rpc, root, progress)
+        try:
+            known, n = contract_hashes(rpc, root, progress)
+            proved.append(f"{n:,} contract registry entr{'y' if n == 1 else 'ies'}")
+        except ProofError as exc:
+            raise SnapshotError(f"contract list could not be proven against the state root: {exc}") from None
         flagged = [h for h in holders if h.le in known]
         names = contract_names(rpc, [h.hash for h in flagged])
         for h in flagged:
@@ -461,6 +497,12 @@ def take(
         storage_reads=st.pages,
         root_check=root_detail,
     )
+    if proof_error:
+        snap.proof = Check("storage proof", False, proof_error)
+    elif proved:
+        snap.proof = Check("storage proof", True, " and ".join(proved) + " rebuilt into the state root's Merkle trie: complete and unaltered")
+    else:
+        snap.proof = Check("storage proof", None, "no storage under the balance prefix")
     snap.checks = verify(rpc, snap, spot_checks)
     return snap
 
@@ -503,5 +545,7 @@ def verify(rpc: Any, snap: Snapshot, spot_checks: int) -> list[Check]:
                 + (": all match" if not bad else f": {len(bad)} mismatch(es): " + "; ".join(bad[:3])),
             )
         )
+    if snap.proof:
+        checks.append(snap.proof)
     checks.append(Check("state root", True if snap.root_signed else None, snap.root_check))
     return checks
