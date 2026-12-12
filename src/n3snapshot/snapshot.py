@@ -7,14 +7,18 @@ How it works
 2. Read the token's storage at that root (`findstates`, 100 items per page; large
    key spaces are split into 256 shards and fetched in JSON-RPC batches).
 3. Find which storage map holds the balances: candidate maps are key families
-   `PREFIX + 20-byte account`. For each candidate, a few accounts are checked with
-   `balanceOf` run against the same block (`invokefunctionhistoric`). The map whose
-   values match is the balance map, so no per-contract configuration is needed.
+   `PREFIX + 20-byte account` (PREFIX may be empty). For each candidate, a few accounts
+   are checked with `balanceOf` run against the same block (`invokefunctionhistoric`,
+   NeoGo). The map whose values match is the balance map. neo-cli has no historic
+   invocation: there the match is made at the chain tip and totalSupply is read from
+   the token's own storage at H (see `StorageOnly`).
 4. Read the whole balance map, then check it against the state root: the map is rebuilt
    as a Merkle Patricia subtrie and its hash must equal the root's node for that prefix
    (path from `getproof`), so no entry can be missing, added or altered. The balances must
    also add up to `totalSupply()` at H, and a seeded random sample of holders is re-checked
    with `balanceOf` at H.
+5. A list is reported complete only if the storage proof holds AND the balances add up to
+   the total supply at H. Anything else is a failed check, never a silent partial list.
 
 Nothing here signs or sends a transaction.
 """
@@ -92,6 +96,7 @@ class Token:
     symbol: str = "?"
     decimals: int = 0
     total_supply: int | None = None
+    supply_source: str = "totalSupply()"
 
     @property
     def kind(self) -> str:
@@ -109,7 +114,7 @@ class Layout:
     checked: int  # accounts confirmed with balanceOf during detection
 
     def describe(self) -> str:
-        return f"prefix 0x{self.prefix.hex()} + account, value {self.decoder}"
+        return f"prefix {'0x' + self.prefix.hex() if self.prefix else '(none)'} + account, value {self.decoder}"
 
     def as_dict(self) -> dict[str, Any]:
         return {"prefix": self.prefix.hex(), "decoder": self.decoder, "checked": self.checked}
@@ -161,7 +166,10 @@ class Snapshot:
         return sum(h.balance for h in self.holders)
 
     def ok(self) -> bool:
-        return all(c.ok is not False for c in self.checks)
+        """Every check passed and the two completeness checks (supply, storage proof) actually ran."""
+        by = {c.name: c.ok for c in self.checks}
+        return all(c.ok is not False for c in self.checks) and by.get("supply") is True and (
+            by.get("storage proof") is True or (not self.holders and by.get("storage proof") is None))
 
     def digest(self) -> str:
         """sha256 over 'hash,balance' lines in holder order: equal digests = identical snapshots."""
@@ -217,14 +225,43 @@ def historic(rpc: Any, height: int, calls: Sequence[tuple[str, str, list[Any]]])
     else:
         parts = [rpc.batch(c) for c in chunks]
     res = [r for part in parts for r in part]
-    out: list[Any] = []
-    for r in res:
+    return [_stack(r) for r in res]
+
+
+METHOD_NOT_FOUND = -32601
+
+
+def at_tip(rpc: Any, calls: Sequence[tuple[str, str, list[Any]]]) -> tuple[int, list[Any]]:
+    """Run read-only calls at the chain tip (`invokefunction`), all against the same block.
+
+    For nodes without historic invocation (neo-cli). The block count is read before and after the batch;
+    if a block arrived in between, the batch is run again.
+    """
+    for _ in range(6):
+        b0 = int(rpc.call("getblockcount")) - 1
+        res = rpc.batch([("invokefunction", [c, m, a]) for c, m, a in calls])
+        if int(rpc.call("getblockcount")) - 1 == b0:
+            return b0, [_stack(r) for r in res]
+    raise SnapshotError("the chain tip kept moving while calling the contract; try again")
+
+
+def _stack(r: Any) -> Any:
+    if isinstance(r, RpcError):
+        return r
+    if r.get("state") != "HALT" or not r.get("stack"):
+        return RpcError(f"FAULT: {r.get('exception') or 'empty stack'}")
+    return stack_value(r["stack"][0])
+
+
+def exact(rpc: Any, root: str, contract: str, keys: list[bytes]) -> list[bytes | None]:
+    """The value of each exact storage key at `root` (None when absent)."""
+    res = rpc.batch([("findstates", [root, contract, b64e(k), "", 1]) for k in keys]) if keys else []
+    out: list[bytes | None] = []
+    for k, r in zip(keys, res):
         if isinstance(r, RpcError):
-            out.append(r)
-        elif r.get("state") != "HALT" or not r.get("stack"):
-            out.append(RpcError(f"FAULT: {r.get('exception') or 'empty stack'}"))
-        else:
-            out.append(stack_value(r["stack"][0]))
+            raise SnapshotError(f"findstates failed for key 0x{k.hex()}: {r}")
+        items = r.get("results") or []
+        out.append(b64d(items[0]["value"]) if items and b64d(items[0]["key"]) == k else None)
     return out
 
 
@@ -268,6 +305,13 @@ class Storage:
         res = self._pages([(p, "") for p in prefixes])
         return dict(zip(prefixes, res))
 
+    def sample(self) -> list[tuple[bytes, bytes]]:
+        """All storage if it fits one page, else the first page under each first byte."""
+        (items, truncated), = self._pages([(b"", "")])
+        if not truncated:
+            return items
+        return [kv for items, _t in self.first_pages([bytes([b]) for b in range(256)]).values() for kv in items]
+
     def find(self, prefix: bytes, label: str = "") -> list[tuple[bytes, bytes]]:
         """Every (key, value) under prefix. Splits into 256 shards when there is more than one page."""
         (items, truncated), = self._pages([(prefix, "")])
@@ -275,7 +319,8 @@ class Storage:
             return items
         shards = [prefix + bytes([b]) for b in range(256)]
         cursors: dict[bytes, str] = {p: "" for p in shards}
-        out: list[tuple[bytes, bytes]] = []
+        # A key equal to the prefix itself (bNEO stores one at 0x01) is in no shard; it sorts first on page one.
+        out: list[tuple[bytes, bytes]] = [kv for kv in items if kv[0] == prefix]
         rounds = 0
         while cursors:
             rounds += 1
@@ -335,12 +380,15 @@ def decode(value: bytes, decoder: str) -> tuple[int, Any]:
 
 
 def candidates(items: list[tuple[bytes, bytes]]) -> list[tuple[bytes, list[tuple[bytes, bytes]]]]:
-    """Key families PREFIX + 20 bytes, biggest first."""
+    """Key families PREFIX + 20 bytes (PREFIX 0-8 bytes, may be empty), biggest first."""
     groups: dict[bytes, list[tuple[bytes, bytes]]] = {}
     for k, v in items:
-        if 21 <= len(k) <= 28:
+        if 20 <= len(k) <= 28:
             groups.setdefault(k[:-20], []).append((k[-20:], v))
     return sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+
+
+Probe = Callable[[bytes, list[tuple[bytes, bytes]]], tuple[list[Any], list[bytes]]]
 
 
 def detect_layout(
@@ -349,30 +397,41 @@ def detect_layout(
     contract: str,
     sample: list[tuple[bytes, bytes]],
     progress: Progress = _quiet,
+    probe: Probe | None = None,
 ) -> Layout:
+    """Find the map whose values equal balanceOf for a few accounts.
+
+    `probe(prefix, [(account, value)])` returns (balanceOf answers, storage values at the same state);
+    the default runs balanceOf at `height` against the sampled values (NeoGo's invokefunctionhistoric).
+    """
+    if probe is None:
+        def probe(_prefix, picks):
+            return historic(rpc, height, [(contract, "balanceOf", [_h160(a)]) for a, _v in picks]), [v for _a, v in picks]
     tried = []
     for prefix, members in candidates(sample)[:MAX_CANDIDATES]:
         options = [m for m in members if any(x != 0 for x in _decoders(m[1]).values())]
         picks = (options or members)[:SAMPLES_PER_CANDIDATE]
         if not picks or not any(_decoders(v) for _a, v in picks):
             continue
-        got = historic(rpc, height, [(contract, "balanceOf", [_h160(a)]) for a, _v in picks])
+        got, values = probe(prefix, picks)
         if any(isinstance(g, RpcError) for g in got):
             tried.append(f"0x{prefix.hex()} (balanceOf failed)")
             continue
         want = [as_int(g) for g in got]
-        names = set(_decoders(picks[0][1]))
-        for _a, v in picks[1:]:
+        names = set(_decoders(values[0]))
+        for v in values[1:]:
             names &= set(_decoders(v))
         for name in sorted(names):
-            if all(_decoders(v)[name] == w for (_a, v), w in zip(picks, want)) and any(want):
+            if all(_decoders(v)[name] == w for v, w in zip(values, want)) and any(want):
                 progress(f"  balance map: prefix 0x{prefix.hex()} + account ({name}), {len(picks)} account(s) matched balanceOf")
                 return Layout(prefix, name, len(picks))
         tried.append(f"0x{prefix.hex()}")
     raise SnapshotError(
-        "could not find the balance map in contract storage"
+        "unsupported storage layout: no map of PREFIX + 20-byte account -> amount in this contract's storage "
+        "matches balanceOf()"
         + (f" (tried key families {', '.join(tried)})" if tried else " (no PREFIX + account keys found)")
-        + "; pass --prefix HEX and --decoder int|struct:N if you know the layout"
+        + ". No holder list is printed, because it could not be shown to be complete. If you know the layout, "
+        "pass --prefix HEX and --decoder int|struct:N; the supply and storage-proof checks still apply"
     )
 
 
@@ -433,22 +492,37 @@ def take(
     meta = historic(
         rpc, height, [(contract, "symbol", []), (contract, "decimals", []), (contract, "totalSupply", [])]
     )
+    tip_only = all(isinstance(m, RpcError) and m.code == METHOD_NOT_FOUND for m in meta)
+    if tip_only:
+        progress("  no invokefunctionhistoric on this node (neo-cli): contract calls run at the chain tip, "
+                 "the total supply at this block is read from storage")
+        _t, meta = at_tip(rpc, [(contract, "symbol", []), (contract, "decimals", [])])
+        meta.append(None)
     if isinstance(meta[0], RpcError):
         raise SnapshotError(f"{token.name} did not exist or did not answer at block {height}: {meta[0]}")
     token.symbol = as_text(meta[0])
     token.decimals = as_int(meta[1]) if not isinstance(meta[1], RpcError) else 0
-    token.total_supply = as_int(meta[2]) if not isinstance(meta[2], RpcError) else None
+    token.total_supply = as_int(meta[2]) if meta[2] is not None and not isinstance(meta[2], RpcError) else None
 
     st = Storage(rpc, root, contract, progress)
+    tip = TipProbe(rpc, contract) if tip_only else None
     if prefix is None:
-        firsts = st.first_pages([bytes([b]) for b in range(256)])
-        sample = [kv for items, _t in firsts.values() for kv in items]
-        layout = detect_layout(rpc, height, contract, sample, progress)
+        if tip:
+            sample = Storage(rpc, tip.root(), contract).sample()
+            layout = detect_layout(rpc, height, contract, sample, progress, probe=tip.probe)
+        else:
+            sample = st.sample()
+            layout = detect_layout(rpc, height, contract, sample, progress)
     else:
         layout = Layout(prefix, decoder or "int", 0)
+        sample = Storage(rpc, tip.root(), contract).sample() if tip else []
+    proved: list[str] = []
+    if tip:
+        token.supply_source, n = tip.stored_supply(st, root, int(cs["id"]), layout, sample, token)
+        if n:
+            proved.append(n)
 
     raw = st.find(layout.prefix, "balances")
-    proved: list[str] = []
     proof_error = ""
     try:
         if prove(rpc, root, contract, int(cs["id"]), layout.prefix, raw):
@@ -510,18 +584,79 @@ def take(
         snap.proof = Check("storage proof", True, " and ".join(proved) + " rebuilt into the state root's Merkle trie: complete and unaltered")
     else:
         snap.proof = Check("storage proof", None, "no storage under the balance prefix")
-    snap.checks = verify(rpc, snap, spot_checks)
+    snap.checks = verify(rpc, snap, spot_checks if not tip else 0)
+    if tip:
+        snap.checks.insert(1, Check("balanceOf", None, (
+            f"not re-run at block {height:,}: neo-cli has no historic invocation; the balance map was matched "
+            f"to balanceOf() at block {tip.height:,}" if prefix is None else
+            "not run: neo-cli has no historic invocation and the layout was given with --prefix")))
     return snap
+
+
+class TipProbe:
+    """Layout detection and total supply for nodes without historic invocation (neo-cli).
+
+    balanceOf()/totalSupply() can only run at the chain tip, so they are matched against storage at the tip's
+    state root (`at_tip` guarantees all answers belong to one block). The total supply at the snapshot block
+    then comes from the storage key that held totalSupply() at the tip, read and Merkle-proven at the snapshot
+    root. NeoToken's total supply is a protocol constant and is not stored.
+    """
+
+    def __init__(self, rpc: Any, contract: str):
+        self.rpc = rpc
+        self.contract = contract
+        self.height = -1
+
+    def root(self) -> str:
+        self.height = int(self.rpc.call("getstateheight")["localrootindex"])
+        return root_at(self.rpc, self.height)["roothash"]
+
+    def probe(self, prefix: bytes, picks: list[tuple[bytes, bytes]]) -> tuple[list[Any], list[bytes]]:
+        self.height, got = at_tip(self.rpc, [(self.contract, "balanceOf", [_h160(a)]) for a, _v in picks])
+        root = root_at(self.rpc, self.height)["roothash"]
+        vals = exact(self.rpc, root, self.contract, [prefix + a for a, _v in picks])
+        return got, [b"" if v is None else v for v in vals]
+
+    def stored_supply(self, st: Storage, root: str, contract_id: int, layout: Layout,
+                      sample: list[tuple[bytes, bytes]], token: Token) -> tuple[str, str]:
+        if self.contract == NEO_TOKEN:
+            token.total_supply = 100_000_000
+            return "NeoToken's fixed total supply", ""
+        others = [k for k, _v in sample if len(k) <= 32
+                  and not (k.startswith(layout.prefix) and len(k) == len(layout.prefix) + 20)]
+        for _ in range(3):
+            t, (ts,) = at_tip(self.rpc, [(self.contract, "totalSupply", [])])
+            if isinstance(ts, RpcError):
+                raise SnapshotError(f"totalSupply() failed at the chain tip: {ts}")
+            vals = exact(self.rpc, root_at(self.rpc, t)["roothash"], self.contract, others)
+            if int(self.rpc.call("getblockcount")) - 1 == t:
+                break
+        want = as_int(ts)
+        keys = sorted((k for k, v in zip(others, vals) if v is not None and len(v) <= 32 and int_from_le(v) == want),
+                      key=lambda k: (len(k), k))
+        if not keys or want == 0:
+            raise SnapshotError(
+                f"no storage key holds totalSupply() = {want} at block {t:,}, so the completeness of a holder list "
+                "cannot be checked on a node without historic invocation; use a NeoGo node")
+        key = keys[0]
+        items = st.find(key, "total supply")
+        val = dict(items).get(key)
+        try:
+            prove(self.rpc, root, self.contract, contract_id, key, items)
+        except ProofError as exc:
+            raise SnapshotError(f"total supply key 0x{key.hex()} could not be proven: {exc}") from None
+        token.total_supply = int_from_le(val) if val is not None else 0
+        return f"the stored total supply (key 0x{key.hex()}, = totalSupply() at block {t:,})", "1 total supply entry"
 
 
 def verify(rpc: Any, snap: Snapshot, spot_checks: int) -> list[Check]:
     checks: list[Check] = []
     t = snap.token
     if t.total_supply is None:
-        checks.append(Check("supply", None, "totalSupply() not available"))
+        checks.append(Check("supply", False, "totalSupply() did not answer at this block, so the list cannot be shown to be complete"))
     elif snap.total == t.total_supply:
         checks.append(
-            Check("supply", True, f"balances add up to totalSupply() = {format_amount(t.total_supply, t.decimals)}")
+            Check("supply", True, f"balances add up to {t.supply_source} = {format_amount(t.total_supply, t.decimals)}")
         )
     else:
         diff = t.total_supply - snap.total
@@ -529,7 +664,7 @@ def verify(rpc: Any, snap: Snapshot, spot_checks: int) -> list[Check]:
             Check(
                 "supply",
                 False,
-                f"balances add up to {format_amount(snap.total, t.decimals)}, totalSupply() says "
+                f"balances add up to {format_amount(snap.total, t.decimals)}, {t.supply_source} says "
                 f"{format_amount(t.total_supply, t.decimals)} (difference {format_amount(diff, t.decimals)})",
             )
         )

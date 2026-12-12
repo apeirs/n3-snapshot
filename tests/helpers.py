@@ -61,6 +61,7 @@ class FakeNode:
         self.calls = 0
         self.lie = {}  # account -> wrong balanceOf answer, to test the spot checks
         self.hide: set[bytes] = set()  # token storage keys findstates leaves out, to test the storage proof
+        self.historic = True  # False: behave like neo-cli (no invokefunctionhistoric)
 
     TOKEN_ID = 7
     CM_ID = -1
@@ -122,8 +123,16 @@ class FakeNode:
             _root, contract, key = p
             cid = self.TOKEN_ID if contract == self.TOKEN else self.CM_ID
             return self._proof(cid, base64.b64decode(key))
+        if method == "getblockcount":
+            return 1001
+        if method == "invokefunctionhistoric" and not self.historic:  # neo-cli
+            return RpcError("Method not found - invokefunctionhistoric", -32601)
+        if method == "invokefunction":
+            method, p = "invokefunctionhistoric", [None] + list(p)
         if method == "invokefunctionhistoric":
             _h, contract, fn, args = p
+            if fn == "totalSupply" and self.supply is None:
+                return {"state": "FAULT", "exception": "no totalSupply", "stack": []}
             if fn == "balanceOf":
                 le = bytes.fromhex(args[0]["value"][2:])[::-1]
                 v = self.lie.get(le, self.balances.get(le, 0))

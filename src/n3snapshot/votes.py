@@ -4,9 +4,23 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .codec import as_int
+from .codec import as_int, deserialize
 from .rpc import RpcError
-from .snapshot import NEO_TOKEN, Snapshot, historic
+from .snapshot import METHOD_NOT_FOUND, NEO_TOKEN, Snapshot, Storage, historic
+
+CANDIDATE_PREFIX = b"\x21"  # NeoToken Prefix_Candidate + public key -> struct [registered, votes]
+COMMITTEE_KEY = b"\x0e"  # NeoToken Prefix_Committee -> [[public key, votes], ...]
+
+
+def _from_storage(rpc: Any, root: str) -> list[Any]:
+    """getCandidates()/getCommittee() equivalents read from NeoToken's storage, for nodes without historic calls.
+
+    Lists the registered candidates with their stored vote totals (getCandidates() also hides blocked accounts).
+    """
+    st = Storage(rpc, root, NEO_TOKEN)
+    cands = [(k[1:], s) for k, v in st.find(CANDIDATE_PREFIX) if len(k) == 34 and (s := deserialize(v)) and s[0]]
+    committee = [deserialize(v) for k, v in st.find(COMMITTEE_KEY) if k == COMMITTEE_KEY]
+    return [[(key, as_int(s[1])) for key, s in cands], [m[0] for m in committee[0]] if committee else RpcError("no committee")]
 
 
 def _key_hex(v: Any) -> str:
@@ -28,6 +42,9 @@ def tally(rpc: Any, snap: Snapshot, progress: Callable[[str], None] = lambda _m:
             agg[1] += 1
 
     got = historic(rpc, snap.height, [(NEO_TOKEN, "getCandidates", []), (NEO_TOKEN, "getCommittee", [])])
+    source = "getCandidates()"
+    if isinstance(got[0], RpcError) and got[0].code == METHOD_NOT_FOUND:
+        got, source = _from_storage(rpc, snap.state_root), "NeoToken's stored candidate totals"
     registered: dict[str, int] = {}
     committee: set[str] = set()
     checks: list[dict[str, Any]] = []
@@ -45,9 +62,9 @@ def tally(rpc: Any, snap: Snapshot, progress: Callable[[str], None] = lambda _m:
             "name": "candidate votes",
             "ok": not bad,
             "detail": (
-                f"account-level sums match getCandidates() for all {len(registered)} registered candidate(s)"
+                f"account-level sums match {source} for all {len(registered)} candidate(s)"
                 if not bad
-                else f"{len(bad)} candidate(s) differ from getCandidates(), e.g. {bad[0]}: "
+                else f"{len(bad)} candidate(s) differ from {source}, e.g. {bad[0]}: "
                 f"accounts {per.get(bad[0], [0])[0]:,} vs contract {registered[bad[0]]:,}"
             ),
         })

@@ -1,0 +1,1723 @@
+{
+ "height": 15653804,
+ "tokens": [
+  {
+   "hash": "0xef4073a0f2b305a38ec4050e4d3d28bc40ea63f5",
+   "label": "NEO",
+   "compiler": "native (neo-core)",
+   "neogo": {
+    "outcome": "complete",
+    "name": "NeoToken",
+    "symbol": "NEO",
+    "standard": "NEP-17",
+    "decimals": 0,
+    "layout": "prefix 0x14 + account, value struct:0",
+    "holders": 24970,
+    "sum": "100000000",
+    "total_supply": "100000000",
+    "digest": "fa66e392733020da4e01a789408ca6246bf343ba5c064bd113ee910fcefbe3ad",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 100000000"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "24,970 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 69.6
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 24970,
+    "digest": "fa66e392733020da4e01a789408ca6246bf343ba5c064bd113ee910fcefbe3ad",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to NeoToken's fixed total supply = 100000000"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,653,830"
+     ],
+     [
+      "storage proof",
+      true,
+      "24,970 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 36.7
+   },
+   "tracker": {
+    "compared": 24970,
+    "equal": 24966,
+    "differences": [
+     {
+      "address": "NKuyBkoGdZZSLyPbJEetheRhMjeznFZszf",
+      "n3snapshot": "478",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "478",
+      "balanceOf_tracker_block": "478",
+      "kind": "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NLdYPXACYPKa6zTvoThPuJxd3uEmeMg93t",
+      "n3snapshot": "147276",
+      "tracker": "146513",
+      "tracker_block": 15654211,
+      "tracker_at": 15654211,
+      "balanceOf_H": "147276",
+      "balanceOf_tracker_block": "146513",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NMc7ZVbWNqryNKZHqqMbU7XfdMjGg2kZq9",
+      "n3snapshot": "52934",
+      "tracker": "53596",
+      "tracker_block": 15654294,
+      "tracker_at": 15654294,
+      "balanceOf_H": "52934",
+      "balanceOf_tracker_block": "53596",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NdJbpKzsxT3UtHDDQnfgMWemsvuh7Tj64J",
+      "n3snapshot": "681237",
+      "tracker": "681338",
+      "tracker_block": 15654264,
+      "tracker_at": 15654264,
+      "balanceOf_H": "681237",
+      "balanceOf_tracker_block": "681338",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     }
+    ],
+    "kinds": {
+     "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)": 1,
+     "moved after H (tracker is newer, equals balanceOf at its block)": 3
+    }
+   }
+  },
+  {
+   "hash": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+   "label": "GAS",
+   "compiler": "native (neo-core)",
+   "neogo": {
+    "outcome": "complete",
+    "name": "GasToken",
+    "symbol": "GAS",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x14 + account, value struct:0",
+    "holders": 112891,
+    "sum": "9269176806301040",
+    "total_supply": "9269176806301040",
+    "digest": "c10e56b3916f122a27bcabb9c8a731f009464afc74b9ee48de0b03dee08f3017",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 92691768.0630104"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "112,891 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 164.6
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 112891,
+    "digest": "c10e56b3916f122a27bcabb9c8a731f009464afc74b9ee48de0b03dee08f3017",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x0b, = totalSupply() at block 15,653,897) = 92691768.0630104"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,653,896"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 112,891 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 178.4
+   },
+   "tracker": {
+    "compared": 24673,
+    "equal": 24654,
+    "differences": [
+     {
+      "address": "NKuyBkoGdZZSLyPbJEetheRhMjeznFZszf",
+      "n3snapshot": "157161671",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "157161671",
+      "balanceOf_tracker_block": "157161671",
+      "kind": "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NLdYPXACYPKa6zTvoThPuJxd3uEmeMg93t",
+      "n3snapshot": "516811865679",
+      "tracker": "516822145811",
+      "tracker_block": 15654211,
+      "tracker_at": 15654211,
+      "balanceOf_H": "516811865679",
+      "balanceOf_tracker_block": "516822145811",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NM9LTTNvZvbgmq4sE7dmnugdMPLkhH23gP",
+      "n3snapshot": "3370699",
+      "tracker": "1943942",
+      "tracker_block": 15654491,
+      "tracker_at": 15654491,
+      "balanceOf_H": "3370699",
+      "balanceOf_tracker_block": "1943942",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NMc7ZVbWNqryNKZHqqMbU7XfdMjGg2kZq9",
+      "n3snapshot": "37751606658",
+      "tracker": "37757556439",
+      "tracker_block": 15654294,
+      "tracker_at": 15654294,
+      "balanceOf_H": "37751606658",
+      "balanceOf_tracker_block": "37757556439",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NRpsHvG4WY6WcAZpSb58d547cSQFiBxrUS",
+      "n3snapshot": "36587763733",
+      "tracker": "37037763733",
+      "tracker_block": 15654735,
+      "tracker_at": 15654735,
+      "balanceOf_H": "36587763733",
+      "balanceOf_tracker_block": "37037763733",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NSAN6ZR8RFhRnsrVoUmNxb2LNiauXEwte3",
+      "n3snapshot": "1362650696",
+      "tracker": "1427938464",
+      "tracker_block": 15653848,
+      "tracker_at": 15653848,
+      "balanceOf_H": "1362650696",
+      "balanceOf_tracker_block": "1427938464",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NSPCCpw8YmgNDYWiBfXJHRfz38NDjv6WW3",
+      "n3snapshot": "12056699123901",
+      "tracker": "12057151269653",
+      "tracker_block": 15654745,
+      "tracker_at": 15654745,
+      "balanceOf_H": "12056699123901",
+      "balanceOf_tracker_block": "12057151269653",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NSTSntFPK36QXsjEK6oAhnPzSyfgfVA2GQ",
+      "n3snapshot": "690125950538",
+      "tracker": "690575950538",
+      "tracker_block": 15654739,
+      "tracker_at": 15654739,
+      "balanceOf_H": "690125950538",
+      "balanceOf_tracker_block": "690575950538",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NTwu4sMyxaGFgqp41K96bDVTeR352g8D5s",
+      "n3snapshot": "16814508119",
+      "tracker": "254370",
+      "tracker_block": 15654743,
+      "tracker_at": 15654743,
+      "balanceOf_H": "16814508119",
+      "balanceOf_tracker_block": "254370",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NUBDoa21M9soKsy3HgSdvduY8uPtrERiur",
+      "n3snapshot": "639819036",
+      "tracker": "731946828",
+      "tracker_block": 15654250,
+      "tracker_at": 15654250,
+      "balanceOf_H": "639819036",
+      "balanceOf_tracker_block": "731946828",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NUhXjhyECB6vxitmcBmBLzUAxopaDZAWUH",
+      "n3snapshot": "11725640439",
+      "tracker": "25386669",
+      "tracker_block": 15654680,
+      "tracker_at": 15654680,
+      "balanceOf_H": "11725640439",
+      "balanceOf_tracker_block": "25386669",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NXMSUhKfia45bxbiRGbzBgcbRmAvSGL96s",
+      "n3snapshot": "2182761663419",
+      "tracker": "2183211738787",
+      "tracker_block": 15654749,
+      "tracker_at": 15654749,
+      "balanceOf_H": "2182761663419",
+      "balanceOf_tracker_block": "2183211738787",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NZaRfXQyyVam8pdpHU5GUZax3iv5mKTT2q",
+      "n3snapshot": "531302594383",
+      "tracker": "531213407437",
+      "tracker_block": 15654241,
+      "tracker_at": 15654241,
+      "balanceOf_H": "531302594383",
+      "balanceOf_tracker_block": "531213407437",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NZeAarn3UMCqNsTymTMF2Pn6X7Yw3GhqDv",
+      "n3snapshot": "26228036217664",
+      "tracker": "26228497217664",
+      "tracker_block": 15654765,
+      "tracker_at": 15654765,
+      "balanceOf_H": "26228036217664",
+      "balanceOf_tracker_block": "26228497217664",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NdJbpKzsxT3UtHDDQnfgMWemsvuh7Tj64J",
+      "n3snapshot": "115007371381566",
+      "tracker": "115019146968161",
+      "tracker_block": 15654718,
+      "tracker_at": 15654718,
+      "balanceOf_H": "115007371381566",
+      "balanceOf_tracker_block": "115019146968161",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "Nf4kn2P7X9bdwvu4KXfrGW4aZALBeKYH2n",
+      "n3snapshot": "14639420203428",
+      "tracker": "14639390203428",
+      "tracker_block": 15654139,
+      "tracker_at": 15654139,
+      "balanceOf_H": "14639420203428",
+      "balanceOf_tracker_block": "14639390203428",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NhWxcoEc9qtmnjsTLF1fVF6myJ5MZZhSMK",
+      "n3snapshot": "4769976736",
+      "tracker": "5250016000",
+      "tracker_block": 15654792,
+      "tracker_at": 15654792,
+      "balanceOf_H": "4769976736",
+      "balanceOf_tracker_block": "5250016000",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NiYfNbJXhHs9WvuP2PWR5RFR9VCjdGn69w",
+      "n3snapshot": "216029537881",
+      "tracker": "216509537881",
+      "tracker_block": 15654793,
+      "tracker_at": 15654793,
+      "balanceOf_H": "216029537881",
+      "balanceOf_tracker_block": "216509537881",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     },
+     {
+      "address": "NiymdbpxariiQ5kW16TnAkPdPwd9KNJUBT",
+      "n3snapshot": "153020208841",
+      "tracker": "153490208841",
+      "tracker_block": 15654784,
+      "tracker_at": 15654784,
+      "balanceOf_H": "153020208841",
+      "balanceOf_tracker_block": "153490208841",
+      "kind": "moved after H (tracker is newer, equals balanceOf at its block)"
+     }
+    ],
+    "kinds": {
+     "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)": 1,
+     "moved after H (tracker is newer, equals balanceOf at its block)": 18
+    }
+   }
+  },
+  {
+   "hash": "0xf0151f528127558851b39c2cd8aa47da7418ab28",
+   "label": "FLM (Flamingo)",
+   "compiler": "Neo.Compiler.CSharp 3.7.4",
+   "neogo": {
+    "outcome": "complete",
+    "name": "FLM",
+    "symbol": "FLM",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x0101 + account, value int",
+    "holders": 4577,
+    "sum": "3768760649604345162550",
+    "total_supply": "3768760649604345162550",
+    "digest": "f8c87a332b40df1fc7ccf170090f29f635c9df49e2110916f219ef6969996b34",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 37687606496043.4516255"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "4,577 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 19.2
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 4577,
+    "digest": "f8c87a332b40df1fc7ccf170090f29f635c9df49e2110916f219ef6969996b34",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x0100746f74616c537570706c79, = totalSupply() at block 15,653,959) = 37687606496043.4516255"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,653,958"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 4,577 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 27.2
+   },
+   "tracker": {
+    "compared": 4577,
+    "equal": 4577,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0xcd48b160c1bbc9d74997b803b9a7ad50a4bef020",
+   "label": "fUSDT (Flamingo bridge)",
+   "compiler": "Neo.Compiler.CSharp 3.1.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "Nep17Contract",
+    "symbol": "fUSDT",
+    "standard": "NEP-17",
+    "decimals": 6,
+    "layout": "prefix 0x0101 + account, value int",
+    "holders": 624,
+    "sum": "10000000000000000",
+    "total_supply": "10000000000000000",
+    "digest": "ede0737244048d9981bfc6aebaa1b6a1dbb77f71249cce91df18485589f52567",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 10000000000"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "624 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 9.6
+   },
+   "neocli": {
+    "outcome": "refused",
+    "error": "no storage key holds totalSupply() = 10000000000000000 at block 15,654,550, so the completeness of a holder list cannot be checked on a node without historic invocation; use a NeoGo node",
+    "holders": null,
+    "digest": null,
+    "checks": null,
+    "seconds": 14.8
+   },
+   "tracker": {
+    "compared": 624,
+    "equal": 608,
+    "differences": [
+     {
+      "address": "NLckEUcK7mTrrAv7DAmjxQuLM71dHU3gHD",
+      "n3snapshot": "1191142",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "1191142",
+      "balanceOf_tracker_block": "1191142",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NNVrziuguJpdhEvRPrGoE3XUqdBfw3Jpf9",
+      "n3snapshot": "1",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "1",
+      "balanceOf_tracker_block": "1",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NNisvKcCpt3nVFTs3yuEpBpqNiubBbnpRY",
+      "n3snapshot": "8",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "8",
+      "balanceOf_tracker_block": "8",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NPWu78qT7fmtWZt1t7HtcXA5dTWtCMiXsv",
+      "n3snapshot": "34",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "34",
+      "balanceOf_tracker_block": "34",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NQYAodfLtEabmA2etW5rBUhwVioNNsmLFa",
+      "n3snapshot": "2619338",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "2619338",
+      "balanceOf_tracker_block": "2619338",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NSYkBams7E3RfrYZZ5Gg7nD4MwzhqHkZzp",
+      "n3snapshot": "992066",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "992066",
+      "balanceOf_tracker_block": "992066",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NXKu5kNJ8QKpW8uGRVP4rY1V8MXUgcZkgL",
+      "n3snapshot": "1",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "1",
+      "balanceOf_tracker_block": "1",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NXg96wpTAi56rMtMqTfunzZxBRnFWGAeXk",
+      "n3snapshot": "972857",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "972857",
+      "balanceOf_tracker_block": "972857",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NZ8bfwyF84hJXbLJSpWnwnaFyVB3bQd2aB",
+      "n3snapshot": "3129073",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "3129073",
+      "balanceOf_tracker_block": "3129073",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NZRkydFWm9zFcjsX8o6wR74oXzHjQwoaA5",
+      "n3snapshot": "291724",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "291724",
+      "balanceOf_tracker_block": "291724",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NatLvgc1Hwq4ZwJVqwtcW3jZbTJcgFMUgN",
+      "n3snapshot": "4088348423",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "4088348423",
+      "balanceOf_tracker_block": "4088348423",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NbsQyVifxBy6RLo4JRrdrGQFsWEzU7dn7M",
+      "n3snapshot": "144428",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "144428",
+      "balanceOf_tracker_block": "144428",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "Nc1YYbtiP22WKzkx5hqiDVuxrX9nHvVfAk",
+      "n3snapshot": "6027939",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "6027939",
+      "balanceOf_tracker_block": "6027939",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "Nf88J3y7wTA9HuE3bftjBHmijb5vfKTRNB",
+      "n3snapshot": "1430438138",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "1430438138",
+      "balanceOf_tracker_block": "1430438138",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "NfoNEpgR8KU6Q3i4hFFQGAKf4KQVsUjaJu",
+      "n3snapshot": "3225399",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "3225399",
+      "balanceOf_tracker_block": "3225399",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     },
+     {
+      "address": "Ng1taVT1KnKFej2cG8rTzqT7HkpjQwarPK",
+      "n3snapshot": "68146822",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "68146822",
+      "balanceOf_tracker_block": "68146822",
+      "kind": "no tracker entry (balanceOf agrees with n3-snapshot)"
+     }
+    ],
+    "kinds": {
+     "no tracker entry (balanceOf agrees with n3-snapshot)": 16
+    }
+   }
+  },
+  {
+   "hash": "0x48c40d4666f93408be1bef038b6722404d9a4c2a",
+   "label": "bNEO (NeoBurger)",
+   "compiler": "Neo.Compiler.CSharp 3.0.3",
+   "neogo": {
+    "outcome": "complete",
+    "name": "BurgerNEO",
+    "symbol": "bNEO",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 2215,
+    "sum": "24785397535400",
+    "total_supply": "24785397535400",
+    "digest": "23df4422f046d6ddf6562d0fe0647b83dcd61bf860a02a4db75a8f1ac39b1872",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 247853.975354"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "2,216 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 12.3
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 2215,
+    "digest": "23df4422f046d6ddf6562d0fe0647b83dcd61bf860a02a4db75a8f1ac39b1872",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x00, = totalSupply() at block 15,654,564) = 247853.975354"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,559"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 2,216 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 51.0
+   },
+   "tracker": {
+    "compared": 2215,
+    "equal": 2215,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x3244fcadcccff190c329f7b3083e4da2af60fbce",
+   "label": "FLP-bNEO-GAS (Flamingo LP)",
+   "compiler": "Neo.Compiler.CSharp 3.7.4",
+   "neogo": {
+    "outcome": "complete",
+    "name": "FlamingoSwapPair",
+    "symbol": "FLP-bNEO-GAS",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x6173736574 + account, value int",
+    "holders": 100,
+    "sum": "2040567340737",
+    "total_supply": "2040567340737",
+    "digest": "e1f25fafa93fb1202831d3e04388c73eb6bb88b5f0e6d691a30435613f86f40f",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 20405.67340737"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "100 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 22.3
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 100,
+    "digest": "e1f25fafa93fb1202831d3e04388c73eb6bb88b5f0e6d691a30435613f86f40f",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x636f6e7472616374746f74616c537570706c79, = totalSupply() at block 15,654,582) = 20405.67340737"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,581"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 100 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 17.3
+   },
+   "tracker": {
+    "compared": 100,
+    "equal": 99,
+    "differences": [
+     {
+      "address": "NKuyBkoGdZZSLyPbJEetheRhMjeznFZszf",
+      "n3snapshot": "1000",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "1000",
+      "balanceOf_tracker_block": "1000",
+      "kind": "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)"
+     }
+    ],
+    "kinds": {
+     "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)": 1
+    }
+   }
+  },
+  {
+   "hash": "0x340720c7107ef5721e44ed2ea8e314cce5c130fa",
+   "label": "TIPS (Nudes)",
+   "compiler": "Neo.Compiler.CSharp 3.5.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "Nudes",
+    "symbol": "TIPS",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 16635,
+    "sum": "294081340212734542810585",
+    "total_supply": "294081340212734542810585",
+    "digest": "bbfc1441f4d580f0e2c467dca1bab1790afb85bfbd84e917ad1408bd7be66c7c",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 2940813402127345.42810585"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "16,635 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 17.3
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 16635,
+    "digest": "bbfc1441f4d580f0e2c467dca1bab1790afb85bfbd84e917ad1408bd7be66c7c",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x00, = totalSupply() at block 15,654,591) = 2940813402127345.42810585"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,590"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 16,635 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 28.2
+   },
+   "tracker": {
+    "compared": 16635,
+    "equal": 16634,
+    "differences": [
+     {
+      "address": "NKuyBkoGdZZSLyPbJEetheRhMjeznFZszf",
+      "n3snapshot": "3410100000000",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "3410100000000",
+      "balanceOf_tracker_block": "3410100000000",
+      "kind": "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)"
+     }
+    ],
+    "kinds": {
+     "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)": 1
+    }
+   }
+  },
+  {
+   "hash": "0x9b049f1283515eef1d3f6ac610e1595ed25ca3e9",
+   "label": "GM (GhostMarket)",
+   "compiler": "neo3-boa 1.2.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "GhostMarketToken",
+    "symbol": "GM",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix (none) + account, value int",
+    "holders": 850,
+    "sum": "10000000000000000",
+    "total_supply": "10000000000000000",
+    "digest": "efd80259b2f623c032890c9a2ef30bebc5e14dde2f758109e09d8b614e98caf0",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 100000000"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "1,162 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 16.4
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 850,
+    "digest": "efd80259b2f623c032890c9a2ef30bebc5e14dde2f758109e09d8b614e98caf0",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x746f74616c537570706c79, = totalSupply() at block 15,654,609) = 100000000"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,605"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 1,162 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 30.1
+   },
+   "tracker": {
+    "compared": 850,
+    "equal": 850,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x2d4c6cf0417209a7eb410160344e224e74f87195",
+   "label": "SOM",
+   "compiler": "neo3-boa 0.10.1",
+   "neogo": {
+    "outcome": "complete",
+    "name": "som",
+    "symbol": "SOM",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix (none) + account, value int",
+    "holders": 75,
+    "sum": "1000000000000000000",
+    "total_supply": "1000000000000000000",
+    "digest": "6ffcd73a53f854c635f8144ac04c8b96062c0bb99ff58e2071eeeea0235f9552",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 10000000000"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "76 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 6.7
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 75,
+    "digest": "6ffcd73a53f854c635f8144ac04c8b96062c0bb99ff58e2071eeeea0235f9552",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x746f74616c537570706c79, = totalSupply() at block 15,654,618) = 10000000000"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,615"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 76 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 16.2
+   },
+   "tracker": {
+    "compared": 75,
+    "equal": 75,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x8c07b4c9f5bc170a3922eac4f5bb7ef17b0acc8b",
+   "label": "LRB (Lyrebird)",
+   "compiler": "neo3-boa 0.10.0",
+   "neogo": {
+    "outcome": "refused",
+    "error": "unsupported storage layout: no map of PREFIX + 20-byte account -> amount in this contract's storage matches balanceOf() (no PREFIX + account keys found). No holder list is printed, because it could not be shown to be complete. If you know the layout, pass --prefix HEX and --decoder int|struct:N; the supply and storage-proof checks still apply",
+    "seconds": 8.1
+   }
+  },
+  {
+   "hash": "0xf85f93d672cbf79f7749fb50a2d46a48421d7e71",
+   "label": "FTB (FreeTheBird)",
+   "compiler": "neo-go",
+   "neogo": {
+    "outcome": "complete",
+    "name": "FreeTheBird",
+    "symbol": "FTB",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 45,
+    "sum": "5257350600506259",
+    "total_supply": "5257350600506259",
+    "digest": "4ed1d2259d7e4dcf862cb5b6aca68fe864aecc4fe06012f49626bbf7483444c3",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 52573506.00506259"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "45 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 6.8
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 45,
+    "digest": "4ed1d2259d7e4dcf862cb5b6aca68fe864aecc4fe06012f49626bbf7483444c3",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x10, = totalSupply() at block 15,654,630) = 52573506.00506259"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,627"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 45 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 21.9
+   },
+   "tracker": {
+    "compared": 45,
+    "equal": 45,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0xa2a67f09e8cf22c6bfd5cea24adc0f4bf0a11aa8",
+   "label": "NEX",
+   "compiler": "neo-go 0.99.4",
+   "neogo": {
+    "outcome": "complete",
+    "name": "NEX Token",
+    "symbol": "NEX",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x00 + account, value int",
+    "holders": 754,
+    "sum": "2810519333336115",
+    "total_supply": "2810519333336115",
+    "digest": "263ae18802362e9a937cc204ac046e34ffe3c6fbf66eafcd440673cc433695f4",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 28105193.33336115"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "754 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 9.8
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 754,
+    "digest": "263ae18802362e9a937cc204ac046e34ffe3c6fbf66eafcd440673cc433695f4",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x06, = totalSupply() at block 15,654,642) = 28105193.33336115"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,638"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 754 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 33.1
+   },
+   "tracker": {
+    "compared": 754,
+    "equal": 754,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x1005d400bcc2a56b7352f09e273be3f9933a5fb1",
+   "label": "FUSD (Flamingo)",
+   "compiler": "neow3j 3.19.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "FUSD",
+    "symbol": "FUSD",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x10 + account, value int",
+    "holders": 369,
+    "sum": "92568765459903",
+    "total_supply": "92568765459903",
+    "digest": "2da1d926d36383cc434ac41971be6f639e77968f3ed0377eca90fba1117d2319",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 925687.65459903"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "371 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 10.0
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 369,
+    "digest": "2da1d926d36383cc434ac41971be6f639e77968f3ed0377eca90fba1117d2319",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x01, = totalSupply() at block 15,654,651) = 925687.65459903"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,650"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 371 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 16.3
+   },
+   "tracker": {
+    "compared": 369,
+    "equal": 369,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x88da18a5bca86ec8206d9b4960a7d0c4355a432f",
+   "label": "CANDY (NeoCandy)",
+   "compiler": "neow3j 3.13.1",
+   "neogo": {
+    "outcome": "complete",
+    "name": "NeoCandy",
+    "symbol": "CANDY",
+    "standard": "NEP-17",
+    "decimals": 9,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 1225,
+    "sum": "9000000000000000000",
+    "total_supply": "9000000000000000000",
+    "digest": "0c263c11ae13553725b3c05034f3db644821e9055eb6bf18d72ea2fe1ea68365",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 9000000000"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "1,225 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 9.9
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 1225,
+    "digest": "0c263c11ae13553725b3c05034f3db644821e9055eb6bf18d72ea2fe1ea68365",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x02, = totalSupply() at block 15,654,661) = 9000000000"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,660"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 1,225 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 22.8
+   },
+   "tracker": {
+    "compared": 1225,
+    "equal": 1225,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x38bcb5d4802964e595786d2621dbac9cb6949f6d",
+   "label": "cNEO",
+   "compiler": "neow3j 3.19.3",
+   "neogo": {
+    "outcome": "complete",
+    "name": "CompoundingNeo",
+    "symbol": "cNEO",
+    "standard": "NEP-17",
+    "decimals": 8,
+    "layout": "prefix 0x12 + account, value int",
+    "holders": 57,
+    "sum": "1018842528814",
+    "total_supply": "1018842528814",
+    "digest": "27b4e95914c846c9b81e0d307a71c01f623992f4a63bb377a52963cac569c18f",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 10188.42528814"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "58 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 11.8
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 57,
+    "digest": "27b4e95914c846c9b81e0d307a71c01f623992f4a63bb377a52963cac569c18f",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x01, = totalSupply() at block 15,654,670) = 10188.42528814"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,669"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 58 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 11.6
+   },
+   "tracker": {
+    "compared": 57,
+    "equal": 57,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad",
+   "label": "Neoverse (NEP-11)",
+   "compiler": "Neo.Compiler.CSharp 3.0.2",
+   "neogo": {
+    "outcome": "complete",
+    "name": "Neoverse",
+    "symbol": "N3",
+    "standard": "NEP-11",
+    "decimals": 0,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 1743,
+    "sum": "13496",
+    "total_supply": "13496",
+    "digest": "3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 13496"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "1,743 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 10.3
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 1743,
+    "digest": "3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x00, = totalSupply() at block 15,654,684) = 13496"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,678"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 1,743 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 43.8
+   },
+   "tracker": {
+    "compared": 1743,
+    "equal": 1743,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0xa35233a13081335bec2b56db16903b07f07bf1a6",
+   "label": "Flamboyant Flamingos (NEP-11)",
+   "compiler": "Neo.Compiler.CSharp 3.1.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "Flamboyant Flamingos",
+    "symbol": "FF",
+    "standard": "NEP-11",
+    "decimals": 0,
+    "layout": "prefix 0x01 + account, value int",
+    "holders": 64,
+    "sum": "100",
+    "total_supply": "100",
+    "digest": "6e65ceb277051a7759a57b5a0f752a5cdd6bb89695dec4aaea854920e7ea799a",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 100"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "64 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 8.5
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 64,
+    "digest": "6e65ceb277051a7759a57b5a0f752a5cdd6bb89695dec4aaea854920e7ea799a",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x00, = totalSupply() at block 15,654,699) = 100"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,693"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 64 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 37.9
+   },
+   "tracker": {
+    "compared": 64,
+    "equal": 64,
+    "differences": [],
+    "kinds": {}
+   }
+  },
+  {
+   "hash": "0x577a51f7d39162c9de1db12a6b319c848e4c54e5",
+   "label": "GhostMarket NFT (NEP-11)",
+   "compiler": "neo3-boa 1.2.0",
+   "neogo": {
+    "outcome": "complete",
+    "name": "GhostMarket.NFT",
+    "symbol": "GHOST",
+    "standard": "NEP-11",
+    "decimals": 0,
+    "layout": "prefix 0x424c50 + account, value int",
+    "holders": 709,
+    "sum": "9254",
+    "total_supply": "9254",
+    "digest": "add5ef72d1321a2212b6d10ea9d882fa52ffbdf9110e23ab069759ec59b13628",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to totalSupply() = 9254"
+     ],
+     [
+      "balanceOf",
+      true,
+      "20 random holder(s) re-checked with balanceOf at block 15,653,804: all match"
+     ],
+     [
+      "storage proof",
+      true,
+      "709 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 10.3
+   },
+   "neocli": {
+    "outcome": "complete",
+    "error": null,
+    "holders": 709,
+    "digest": "add5ef72d1321a2212b6d10ea9d882fa52ffbdf9110e23ab069759ec59b13628",
+    "checks": [
+     [
+      "supply",
+      true,
+      "balances add up to the stored total supply (key 0x535050, = totalSupply() at block 15,654,725) = 9254"
+     ],
+     [
+      "balanceOf",
+      null,
+      "not re-run at block 15,653,804: neo-cli has no historic invocation; the balance map was matched to balanceOf() at block 15,654,710"
+     ],
+     [
+      "storage proof",
+      true,
+      "1 total supply entry and 709 balance entries rebuilt into the state root's Merkle trie: complete and unaltered"
+     ],
+     [
+      "state root",
+      true,
+      "signed by 3 of 4 designated state validators, signatures verified"
+     ]
+    ],
+    "seconds": 80.3
+   },
+   "tracker": {
+    "compared": 709,
+    "equal": 708,
+    "differences": [
+     {
+      "address": "NKuyBkoGdZZSLyPbJEetheRhMjeznFZszf",
+      "n3snapshot": "3",
+      "tracker": "0",
+      "tracker_block": 0,
+      "tracker_at": 15654733,
+      "balanceOf_H": "3",
+      "balanceOf_tracker_block": "3",
+      "kind": "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)"
+     }
+    ],
+    "kinds": {
+     "zero address (not tracked by TokensTracker; balanceOf agrees with n3-snapshot)": 1
+    }
+   }
+  },
+  {
+   "hash": "0xb249c1c038545a9e9d223f54accd85e457e4909e",
+   "label": "fake GAS (balanceOf is a constant)",
+   "compiler": "fake-gas-v1.0",
+   "neogo": {
+    "outcome": "refused",
+    "error": "unsupported storage layout: no map of PREFIX + 20-byte account -> amount in this contract's storage matches balanceOf() (no PREFIX + account keys found). No holder list is printed, because it could not be shown to be complete. If you know the layout, pass --prefix HEX and --decoder int|struct:N; the supply and storage-proof checks still apply",
+    "seconds": 2.4
+   }
+  }
+ ],
+ "tracker": {
+  "addresses": 49426,
+  "tip": 15654733
+ }
+}

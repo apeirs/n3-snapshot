@@ -139,6 +139,9 @@ def _slim(method: str, result: Any) -> Any:
     return result
 
 
+SEQ = "sequence:"  # tape key prefix for answers that change between identical calls
+
+
 class RecordingRpc:
     """Wraps an Rpc and remembers every answer, so a session can be saved as a test fixture."""
 
@@ -152,6 +155,8 @@ class RecordingRpc:
         except RpcError as exc:
             self.tape[_key(method, params)] = {"__error__": str(exc), "code": exc.code}
             raise
+        if method == "getblockcount":  # changes between calls: keep the sequence for replay
+            self.tape.setdefault(SEQ + method, []).append(res)
         self.tape[_key(method, params)] = _slim(method, res)
         return res
 
@@ -200,6 +205,9 @@ class ReplayRpc:
 
     def call(self, method: str, params: Sequence[Any] = ()) -> Any:
         self.calls += 1
+        seq = self.tape.get(SEQ + method)
+        if seq and len(seq) > 1:
+            return seq.pop(0)
         val = self._get(method, params)
         if isinstance(val, RpcError):
             raise val
@@ -210,6 +218,6 @@ class ReplayRpc:
     def batch(self, requests: Sequence[tuple[str, Sequence[Any]]], lane: int = 0) -> list[Any]:
         self.calls += 1
         out = [self._get(m, p) for m, p in requests]
-        if len(out) > 1 and all(isinstance(r, RpcError) for r in out):
-            raise out[0]  # the whole batch failed when it was recorded
+        if len(out) > 1 and all(isinstance(r, RpcError) for r in out) and any(r.code != -32601 for r in out):
+            raise out[0]  # the whole batch failed when it was recorded (not: each call unknown to neo-cli)
         return out

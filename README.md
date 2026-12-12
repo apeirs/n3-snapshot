@@ -1,7 +1,10 @@
 # n3-snapshot
 
-Every holder of any Neo N3 token at any block height, Merkle-proven against the signed state root, from public RPC
-only: the node you ask does not have to be trusted.
+Every holder of NEO, GAS and Neo N3 tokens that keep balances as `PREFIX + account -> amount` (the C# devpack,
+neo3-boa, NeoGo and neow3j token templates) at a block height, Merkle-proven against the signed state root, from
+public RPC only: the node you ask does not have to be trusted. For a token stored any other way it stops with an
+error instead of printing a list it cannot prove complete. [What is supported](#supported-tokens-and-limitations),
+[which nodes work](#node-compatibility), and [how it was checked](reports/2026-12-12-verification.md).
 Plus the NEO governance vote tally rebuilt from every account, exact airdrop splits, and snapshot diffs.
 
 ```
@@ -27,13 +30,13 @@ round, and today every team answers it with its own script:
   Transfer events needs an indexer and a full replay of the chain.
 
 `n3-snapshot` reads balances straight out of the token's storage at the state root of block H, works out which
-storage map holds them by itself, and rebuilds that map's part of the state trie to prove that no holder is missing,
+storage map holds them by itself (for the layouts listed [below](#supported-tokens-and-limitations)), and rebuilds that map's part of the state trie to prove that no holder is missing,
 added or altered. It then cross-checks the result against the token's own `totalSupply()` and `balanceOf()` at the
 same block. Two people who run it at the same height get the same digest.
 
 ## Output (real, mainnet, 2026-11-12)
 
-### `holders`: any NEP-17 or NEP-11 token
+### `holders`: NEP-17 and NEP-11 holder lists
 
 ```
 $ n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --height 14831000 --top 10 --json neoverse.json
@@ -70,7 +73,9 @@ Neoverse (N3, NEP-11, 0 decimals)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad
 ```
 
 About 30 seconds. Contract holders (marketplaces, pools, bridges) are named, so you can drop them with
-`--exclude-contracts`. The exit code is 1 if a check fails, so a script can stop before it pays anyone.
+`--exclude-contracts`. The exit code is 1 if a check fails, so a script can stop before it pays anyone; `--csv`
+and `--json` are then not written (unless `--force`, and the JSON says `"complete": false`), and `alloc` refuses
+such a snapshot.
 
 The big ones work the same way. All 112,064 GAS holders, about 4 minutes on the public COZ nodes:
 
@@ -121,7 +126,8 @@ announce the snapshot block before you take it.
 ### `votes`: NEO governance, bottom-up
 
 Each NEO account stores the candidate it votes for. `votes` reads all of them at one block, adds them up per
-candidate and checks the sums against `NeoToken.getCandidates()` at the same block:
+candidate and checks the sums against `NeoToken.getCandidates()` at the same block (on neo-cli, which cannot call
+it at an old block, against the candidate totals NeoToken stores, read and proven at the same root):
 
 ```
 $ n3-snapshot votes --height 14831000 --top 10
@@ -202,8 +208,9 @@ Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before
 3. Which map holds the balances? Candidate maps are key families `PREFIX + 20-byte account`, with the value either
    an integer or a serialized struct. A few accounts from each candidate are checked with `balanceOf` run against
    the same block (`invokefunctionhistoric`). The map and field that match are the balance map, so no per-token
-   configuration is needed. This finds NEO and GAS (`0x14`, struct field 0), tokens built on the C# devpack's
-   `Nep17Token`/`Nep11Token` (`0x01`, plain integer, e.g. Neoverse) and custom layouts with longer prefixes.
+   configuration is needed. The layouts this finds are listed under
+   [Supported tokens](#supported-tokens-and-limitations). If no map matches, the tool stops with
+   `unsupported storage layout` and prints and writes nothing.
 4. Storage proof: N3 keeps all contract storage in one Merkle Patricia Trie keyed by `contract id + key`, and the
    state root is the hash of its root node. Every key under the balance prefix sits below one node of that trie.
    The tool takes the path from the root down to that node from one `getproof` answer (each node checked by hash),
@@ -211,7 +218,9 @@ Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before
    the node cannot leave out a holder, add one or change a balance without the check failing. Pure Python,
    [`mpt.py`](src/n3snapshot/mpt.py), about 200 lines.
 5. Checks at the same block: the balances must add up to `totalSupply()`, and a random sample of holders (seeded by
-   the state root, so it is reproducible) is re-checked with `balanceOf`.
+   the state root, so it is reproducible) is re-checked with `balanceOf`. A list is called complete only when the
+   storage proof holds and the sum equals the total supply. A token that also keeps balances somewhere else (a
+   second map, a computed bonus) fails the sum check, so a partial list is never reported as complete.
 6. Contract holders are found from ContractManagement's id-to-hash map at the same root, proven the same way.
 
 The `digest` is sha256 over `script_hash,balance` lines sorted by hash: equal digests mean identical snapshots.
@@ -236,20 +245,79 @@ in another language.
 | `--exclude-contracts`, `--no-contracts` | drop contract holders / skip naming them |
 | `--spot-checks N` | holders re-checked with `balanceOf` (default 20) |
 | `--prefix HEX --decoder int\|struct:N` | the balance map, if auto-detection fails |
-| `--rpc URL` (repeat) | your own node(s); they must serve `findstates` on old roots (see Limits) |
+| `--rpc URL` (repeat) | your own node(s), NeoGo or neo-cli (see [Node compatibility](#node-compatibility)) |
+| `--force` | write `--csv`/`--json` even when a check failed (marked `"complete": false`) |
 | `--network testnet` | testnet (default endpoints: testnet1/2.neo.coz.io). Its historic calls are slower: `votes` took 2 min 19 s on 2026-11-12 (5,711 holders, all checks ok) |
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 error.
 
-## Limits
+## Supported tokens and limitations
 
-- The node must serve `findstates` on historic state roots (neo-cli's StateService with `FullState`, or a NeoGo
-  node that does not use `KeepOnlyLatestState`). The public COZ nodes do: block 500,000 works.
-- Auto-detection needs balances stored as `PREFIX + account -> amount` (or a struct holding it). Every token checked
-  so far does; for one that doesn't, the error lists the maps it tried, and `--prefix/--decoder` lets you name it.
-- NEP-11 snapshots count tokens per holder. Divisible NEP-11 is counted in its smallest unit.
-- A token whose `balanceOf` is computed rather than stored (rebasing, interest-bearing) fails layout detection or
-  the `balanceOf` check instead of giving a wrong answer.
+What is guaranteed: when all checks print `ok`, the list is every account with a non-zero entry in the token's
+balance map at block H (storage proof against the signed root), and those entries add up to the token's total supply
+at H. So no holder is missing, added or changed, and no balance lives outside the map.
+
+Balance layouts detected automatically (`PREFIX` may be empty or up to 8 bytes, the value a plain integer or a field
+of a serialized struct):
+
+| implementation | layout found | checked on mainnet at block 15,653,804: complete, every check ok |
+|---|---|---|
+| native NEO, GAS | `0x14` + account, struct field 0 | NEO 24,970 holders, GAS 112,891 |
+| C# devpack `Nep17Token` / `Nep11Token` (Neo.Compiler.CSharp 3.0-3.7) | `0x01` + account, integer | bNEO 2,215, TIPS 16,635, Neoverse (NEP-11) 1,743, Flamboyant Flamingos (NEP-11) 64 |
+| C# custom maps | longer prefix + account, integer | FLM `0x0101` 4,577, fUSDT `0x0101` 624, FLP-bNEO-GAS `asset` 100 |
+| neo3-boa 1.2.0 / 0.10.1 | no prefix (bare account) or a short one, integer | GM 850, SOM 75, GhostMarket NFT (NEP-11) `BLP` 709 |
+| NeoGo template | `0x01` / `0x00` + account, integer | FTB 45, NEX 754 |
+| neow3j | one-byte prefix + account, integer | FUSD `0x10` 369, CANDY `0x01` 1,225, cNEO `0x12` 57 |
+
+Not supported, and refused with `unsupported storage layout` (nothing printed, nothing written):
+
+- Balances keyed by anything other than the raw 20-byte account, e.g. a hex/base64 string of it or a hash of it
+  (LRB, neo3-boa 0.10.0, uses `balance/` + base64(account)).
+- Balances computed at call time (rebasing, interest-bearing, a constant `balanceOf` like the fake "GAS"
+  `0xb249c1c0…`): no stored map matches `balanceOf`.
+- A token without a working `totalSupply()` gets a failed supply check (exit 1, no files), since nothing proves its
+  list complete.
+
+Other limits:
+
+- A token whose balances are split over two maps, or partly computed, is read from the map that matches, and the
+  supply check then fails (exit 1, no files): you get a clear failure, not a short list.
+- NEP-11 snapshots count tokens per holder (divisible NEP-11 in its smallest unit). Per-token-id ownership is not
+  listed.
+- `--prefix HEX --decoder int|struct:N` names the map by hand; the storage proof and supply check still apply.
+- The `balanceOf` spot checks and the vote check against `getCandidates()` run the contract on the node's VM; those
+  answers carry no proof. The holder list itself does not depend on them.
+
+## Node compatibility
+
+| RPC method | used for | NeoGo | neo-cli 3.x |
+|---|---|---|---|
+| `getversion` | network magic for the state-root signature | yes | yes |
+| `getblockcount`, `getblockheader` | tip, block time, `--at` search | yes | yes |
+| `getstateheight`, `getstateroot` | the signed root of block H | yes | StateService plugin |
+| `findstates` | token storage at that root | yes | StateService with `FullState: true` for old roots |
+| `getproof` | the Merkle path to the balance map | yes | StateService |
+| `getcontractstate` | NEF compiler, manifest, standards | yes | yes |
+| `invokefunctionhistoric` | `symbol`/`decimals`/`totalSupply`/`balanceOf` at H, layout detection, `getCandidates` | yes | **no** (-32601) |
+| `invokefunction` | the same at the tip, neo-cli only | (yes) | yes |
+
+The defaults are the public NeoGo nodes `mainnet1-5.neo.coz.io`. Run against neo-cli with
+`--rpc http://seed1.neo.org:10332` (repeat for seed2-5; those have StateService with full state, checked
+2026-12-12, neo-cli 3.10.2). Without historic invocation the tool:
+
+- reads `symbol`/`decimals` and matches the balance map to `balanceOf()` at the tip, in one block bracketed by
+  `getblockcount`;
+- finds the storage key that equals `totalSupply()` at the tip (NEO: the fixed 100,000,000), then reads that key at
+  block H and proves it with the balances, so the supply check still compares against block H;
+- skips the `balanceOf` spot checks at H (reported as `info`), and for `votes` checks the account sums against the
+  candidate totals NeoToken stores (proven at H) instead of `getCandidates()`.
+
+A token whose total supply is not a single stored integer cannot be checked on neo-cli; it is refused ("use a NeoGo
+node"). In the mainnet run of 2026-12-12, 16 of the 17 supported tokens above gave the same digest on neo-cli as
+on NeoGo. The other one, fUSDT, was refused on neo-cli in this way: no storage key holds its `totalSupply()` as a
+plain integer.
+See the [verification report](reports/2026-12-12-verification.md). NeoGo nodes with `KeepOnlyLatestState` and neo-cli
+without `FullState` only serve recent roots.
 
 ## Development
 
@@ -258,7 +326,9 @@ PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v      # offline
 N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v   # against public mainnet RPC
 ```
 
-CI runs the offline tests on Python 3.10 to 3.14 and the live tests weekly.
+CI runs the offline tests on Python 3.10 to 3.14 and the live tests (NeoGo and neo-cli) weekly. The offline tests
+replay recorded mainnet sessions for each implementation in the support table. `verify/compare.py` reruns the
+cross-check against neo-cli's TokensTracker; see [the report](reports/2026-12-12-verification.md).
 
 ## License
 

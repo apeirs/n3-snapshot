@@ -72,6 +72,7 @@ def snapshot_dict(s: Snapshot) -> dict[str, Any]:
             "total_supply": None if t.total_supply is None else str(t.total_supply),
         },
         "layout": s.layout.as_dict(),
+        "complete": s.ok(),
         "holders_count": len(s.holders),
         "sum": str(s.total),
         "digest": s.digest(),
@@ -139,6 +140,10 @@ def print_snapshot(s: Snapshot, top: int) -> None:
     for c in s.checks:
         mark = {True: "ok  ", False: "FAIL", None: "info"}[c.ok]
         print(f"  [{mark}] {c.name}: {c.detail}")
+    if not s.ok():
+        print()
+        print("  NOT COMPLETE: the supply or storage-proof check did not pass, so this list may miss holders "
+              "or contain wrong balances. Do not use it for payouts.")
 
 
 # -- commands ------------------------------------------------------------------------------
@@ -165,6 +170,9 @@ def cmd_holders(args: argparse.Namespace) -> int:
         snap.holders = [h for h in snap.holders if h.balance >= floor]
     if args.exclude_contracts:
         snap.holders = [h for h in snap.holders if not h.is_contract]
+    if not snap.ok() and not args.force and (args.csv or args.json):
+        _stderr("not writing --csv/--json: a check failed (see below); --force writes them anyway, marked incomplete")
+        args.csv = args.json = None
     if args.csv:
         write_csv(snap, args.csv)
         progress(f"wrote {len(snap.holders):,} rows to {args.csv}")
@@ -245,6 +253,11 @@ def _load_holders(path: str) -> tuple[list[tuple[str, int, bool]], dict[str, Any
 
 def cmd_alloc(args: argparse.Namespace) -> int:
     rows, meta = _load_holders(args.snapshot)
+    failed = [c["name"] for c in meta.get("checks") or [] if c.get("ok") is False]
+    if (failed or meta.get("complete") is False) and not args.force:
+        _stderr(f"error: {args.snapshot} is not a complete snapshot (failed: {', '.join(failed) or 'completeness'}); "
+                "--force allocates anyway")
+        return EXIT_ERROR
     src_dec = (meta.get("token") or {}).get("decimals", 0)
     exclude = set()
     for path in args.exclude or []:
@@ -365,6 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--spot-checks", type=int, default=20, metavar="N", help="holders re-checked with balanceOf (default 20)")
     p.add_argument("--prefix", metavar="HEX", help="balance map key prefix, if auto-detection fails")
     p.add_argument("--decoder", metavar="int|struct:N", help="how balances are stored under --prefix (default int)")
+    p.add_argument("--force", action="store_true", help="write --csv/--json even if a check failed (JSON says complete: false)")
     _net_opts(p)
     p.set_defaults(func=cmd_holders)
 
@@ -386,6 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exclude-contracts", action="store_true", help="skip contract holders")
     p.add_argument("--exclude", action="append", metavar="FILE", help="file of addresses/hashes to skip (one per line)")
     p.add_argument("-o", "--output", metavar="FILE", help="CSV output (default stdout)")
+    p.add_argument("--force", action="store_true", help="allocate from a snapshot whose checks failed")
     p.set_defaults(func=cmd_alloc)
 
     p = sub.add_parser("diff", help="who joined, left or moved between two snapshots")
