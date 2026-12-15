@@ -151,6 +151,9 @@ Neoverse (N3, NEP-11)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad  mainnet
   VERIFIED: this holder list is the token's balance map under the validators' signed root.
 ```
 
+At the same block, all 112,891 GAS holders make a 29.2 MB proof file (10.1 MB gzipped) that `verify` checks in
+4.6 s.
+
 Why a file: most nodes keep only recent state (NeoGo `KeepOnlyLatestState`, neo-cli without `FullState`), so a
 snapshot block from last month can usually not be re-read at all. The proof file holds the signed root and its
 witness, the state-validator designations, the token's id-to-hash entry in ContractManagement and every entry of
