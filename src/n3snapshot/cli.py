@@ -178,7 +178,7 @@ def cmd_holders(args: argparse.Namespace) -> int:
     if args.proof:
         data = snapshot_dict(snap)
         data["proof"] = bundle.build(rpc, snap)
-        failed = [c for c in bundle.check(data) if c.ok is False]
+        failed = [c for c in bundle.check(data, rpc) if c.ok is False]
         if failed:
             raise SnapshotError(f"proof file not written, it does not verify: {failed[0].name}: {failed[0].detail}")
         with open(args.proof, "w", encoding="utf-8") as fh:
@@ -206,21 +206,29 @@ def cmd_holders(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     with open(args.file, encoding="utf-8") as fh:
         data = json.load(fh)
-    rpc = Rpc.for_network(args.network, args.rpc, timeout=args.timeout) if args.rpc else None
-    checks = bundle.check(data, rpc)
-    t = data["token"]
-    print(f"{t['name']} ({t['symbol']}, {t['standard']})  {t['hash']}  {data['network']}")
-    print(f"  block      {data['height']:,}  {data['block_time']}  {data['block_hash']}")
-    print(f"  holders    {data['holders_count']:,}, sum {format_amount(int(data['sum']), t['decimals'])}")
-    print(f"  digest     {data['digest']}")
+    network = bundle.NETWORKS.get(int((data.get("proof") or {}).get("magic") or 0), args.network)
+    rpc = Rpc.for_network(network, args.rpc, timeout=args.timeout) if args.rpc else None
+    keys = [k.strip() for k in args.validators.split(",") if k.strip()] if args.validators else None
+    checks = bundle.check(data, rpc, keys)
+    ok = all(c.ok is not False for c in checks)
+    by = {c.name: c.ok for c in checks}
+    t = data.get("token") or {}
+    if ok:  # every figure printed here was checked; what could not be is marked
+        tok, blk = ("" if by.get("token") else "  (symbol/decimals unproven)"), ("" if by.get("block") else "  (unproven)")
+        print(f"{t['name']} ({t['symbol']}, {t['standard']})  {t['hash']}  {data['network']}{tok}")
+        print(f"  block      {data['height']:,}  {data['block_time']}  {data['block_hash']}{blk}")
+        print(f"  holders    {data['holders_count']:,}, sum " + (format_amount(int(data['sum']), t['decimals'])
+              if by.get("token") else f"{data['sum']} (raw units; decimals unproven)"))
+        print(f"  digest     {data['digest']}")
+    else:
+        print(f"{args.file}: token {t.get('hash')}, block {data.get('height')}")
     print()
     for c in checks:
         print(f"  [{ {True: 'ok  ', False: 'FAIL', None: 'info'}[c.ok]}] {c.name}: {c.detail}")
     if args.rpc is None:
-        print("  [info] node: none asked; add --rpc URL to compare the signed root with a node you trust")
-    ok = all(c.ok is not False for c in checks)
+        print("  [info] node: none asked; add --rpc URL to compare the signed root and block with a node you trust")
     print()
-    print("  VERIFIED: this holder list is the token's balance map under the validators' signed root." if ok else
+    print("  VERIFIED: this holder list is the token's balance map under the state validators' signed root." if ok else
           "  NOT VERIFIED: do not use this file for payouts.")
     return EXIT_OK if ok else EXIT_CHECK_FAILED
 
@@ -420,7 +428,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("verify", help="re-check a proof file from holders --proof, offline (no node needed)")
     p.add_argument("file", help="proof file (.json) from holders --proof")
     p.add_argument("--network", default="mainnet", help=argparse.SUPPRESS)
-    p.add_argument("--rpc", metavar="URL", action="append", help="also compare the signed root with this node's")
+    p.add_argument("--rpc", metavar="URL", action="append", help="also compare the signed root and block with this node's")
+    p.add_argument("--validators", metavar="KEYS", help="comma-separated state-validator public keys from a source you "
+                   "trust, for a network or designation not built in")
     p.add_argument("--timeout", type=float, default=60.0, help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_verify)
 

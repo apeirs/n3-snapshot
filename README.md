@@ -128,46 +128,66 @@ announce the snapshot block before you take it.
 ### `holders --proof` and `verify`: a snapshot anyone can re-check offline
 
 A project that pays out from a snapshot publishes one file. Every holder can then check, with no node and no
-network, that the list is the token's balance map under the root the state validators signed for that block:
+network, that the list is the token's balance map under the root that the network's state validators signed for
+that block. The validators' keys are the trust anchor: the MainNet and TestNet state-validator sets are built into
+n3-snapshot (`STATE_VALIDATORS` in `bundle.py`), so a file signed by any other key fails as NOT ANCHORED.
 
 ```
 $ n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --height 15653804 --proof neoverse.proof.json
 …
-wrote neoverse.proof.json (425,854 bytes; check it with: n3-snapshot verify neoverse.proof.json)
+wrote neoverse.proof.json (450,297 bytes; check it with: n3-snapshot verify neoverse.proof.json)
 
-$ n3-snapshot verify neoverse.proof.json            # 0.3 s, run here with networking disabled (unshare -rn)
-Neoverse (N3, NEP-11)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad  mainnet
-  block      15,653,804  2026-12-12 09:23:45Z  0x145e7c8f893ad38e84c956aa324757122a940ae08599727a03305b4fc9c8f7a0
-  holders    1,743, sum 13496
+$ n3-snapshot verify neoverse.proof.json            # 0.4 s, run here with networking disabled (unshare -rn)
+Neoverse (N3, NEP-11)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad  mainnet  (symbol/decimals unproven)
+  block      15,653,804  2026-12-12 09:23:45Z  0x145e7c8f893ad38e84c956aa324757122a940ae08599727a03305b4fc9c8f7a0  (unproven)
+  holders    1,743, sum 13496 (raw units; decimals unproven)
   digest     3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
 
+  [ok  ] anchor: the signing keys are the mainnet state validators designated at block 7,438,314 (built into n3-snapshot)
   [ok  ] state root: block 15,653,804, root 0x8d6680fbb11c0b2e37aa37047201c2a7c3f2fb3b16bfe8e0ed3463026c5ae5f5: signed by 3 of 4 state validators, the keys RoleManagement designated at block 7,438,314 under this same root
-  [ok  ] contract: ContractManagement maps id 14 to 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad at this root (proven)
+  [ok  ] contract: ContractManagement maps id 14 to 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad at this root, and its manifest and NEF (proven)
+  [info] token: name, standard match the proven contract; symbol and decimals come from the node at creation (the method does not return a constant): shown as unproven
   [ok  ] storage proof: 1,743 entries under prefix 0x01 rebuilt into the signed root's Merkle trie: complete and unaltered
-  [ok  ] holders: 1,743 holder(s) in the file = the proven map, digest 3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
-  [info] supply: sum 13496 = totalSupply() 13496 as the node's VM answered at creation (not re-provable offline)
-  [info] node: none asked; add --rpc URL to compare the signed root with a node you trust
+  [ok  ] holders: 1,743 holder(s) in the file = the proven map, sum 13496, digest 3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
+  [ok  ] supply: sum 13496 = the total supply stored under key 0x00 at this root (proven), so the layout 0x01 int is the balance map
+  [info] block: block hash and time are from the file: the state root does not commit to them, so they are unproven offline (--rpc compares them)
+  [info] node: none asked; add --rpc URL to compare the signed root and block with a node you trust
 
-  VERIFIED: this holder list is the token's balance map under the validators' signed root.
+  VERIFIED: this holder list is the token's balance map under the state validators' signed root.
 ```
 
-At the same block, all 112,891 GAS holders make a 29.2 MB proof file (10.1 MB gzipped) that `verify` checks in
-4.6 s.
+At the same block, all 112,891 GAS holders make a 29.2 MB proof file (10.1 MB gzipped), written in 4 min 24 s, that `verify` checks in 4.0 s offline.
 
 Why a file: most nodes keep only recent state (NeoGo `KeepOnlyLatestState`, neo-cli without `FullState`), so a
 snapshot block from last month can usually not be re-read at all. The proof file holds the signed root and its
-witness, the state-validator designations, the token's id-to-hash entry in ContractManagement and every entry of
-the balance map, each with its Merkle path; `verify` rechecks all of them and that the holder list, the addresses
-and the digest in the file follow from those entries. A changed balance, a dropped or added holder, a swapped
-address, another contract's storage, another block, a forged root or a changed validator set each make it exit 1
-(`tests/test_proof.py`). The same file is a normal snapshot JSON, so `alloc` and `diff` read it directly.
+witness, the state-validator designations, the token's ContractManagement entries (id-to-hash, and the contract
+state with its manifest and NEF), the storage entry holding the total supply, and every entry of the balance map,
+each with its Merkle path. `verify` checks, with no network:
 
-What it cannot prove offline: that the signed root is the real chain's (`--rpc URL` compares it with any node you
-choose, NeoGo or neo-cli, one `getstateroot` call; the root above matched `seed1.neo.org`, neo-cli 3.10.2), and the
-`totalSupply()` value, which came from the node's VM when the file was written (shown as `info`). `--proof` covers
-the whole list, so it refuses `--min` and `--exclude-contracts`; filter at `alloc` time instead. A proof file
-written from neo-cli nodes holds the same storage, root and Merkle path as one from NeoGo (checked on FTB at block
-15,653,804).
+- the root's signature, by keys that are a built-in MainNet/TestNet state-validator set (or the keys you pass with
+  `--validators KEY,KEY,...` from a source you trust) and that RoleManagement designated under that root;
+- that the storage is this token's, and that the entries are exactly its storage under the balance prefix;
+- that the balances, decoded with the file's layout, add up to the stored total supply proven under the same root.
+  This binds the layout (prefix and decoder): read from another map or decoded another way, the sum does not match.
+  For NEO and GAS the layout and supply key are fixed and anything else is refused;
+- that every figure it prints follows from proven data: holder list, addresses, count, sum, digest, total supply,
+  token name and standard (from the proven manifest). Symbol and decimals are proven for NEO, GAS and contracts whose
+  `symbol`/`decimals` method returns a constant (`PUSH… RET` in the proven NEF); otherwise they are marked unproven.
+
+A changed balance, holder, address, count, sum, supply, name, symbol or decimals, a swapped balance decoder or
+prefix, another contract's storage, another block, a forged root, a file signed by its own key with its own
+designation, or a changed validator set each make it exit 1 (`tests/test_proof.py`). The same file is a normal
+snapshot JSON, so `alloc` and `diff` read it directly; `verify` checks each holder's address, script hash and
+balance, not the `amount` or `contract` columns.
+
+What it cannot prove offline: the block hash and time (N3's state root does not commit to them; marked unproven),
+and a validator designation made after this release (then pass `--validators` or `--rpc`). `--rpc URL` compares
+the root, block hash and time with any node you choose, NeoGo or neo-cli (the root above matched
+`seed1.neo.org`, neo-cli 3.10.2). A file whose keys are neither built in nor given is NOT ANCHORED and exits 1.
+`holders --proof` needs a storage key holding the total supply (true for NEO, GAS and the devpack token templates);
+without one it writes no file. `--proof` covers the whole list, so it refuses `--min` and `--exclude-contracts`;
+filter at `alloc` time instead. A proof file written from neo-cli nodes holds the same storage, root and Merkle
+path as one from NeoGo (checked on FTB at block 15,653,804).
 
 ### `votes`: NEO governance, bottom-up
 
@@ -373,7 +393,7 @@ PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v      # offline
 N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v   # against public mainnet RPC
 ```
 
-CI runs the offline tests on Python 3.10 to 3.14 and the live tests (NeoGo and neo-cli) weekly. The offline tests
+119 tests: 112 offline, 7 live. CI runs the offline tests on Python 3.10 to 3.14 and the live tests (NeoGo and neo-cli) weekly. The offline tests
 replay recorded mainnet sessions for each implementation in the support table. `verify/compare.py` reruns the
 cross-check against neo-cli's TokensTracker; see [the report](reports/2026-12-12-verification.md).
 

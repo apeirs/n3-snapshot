@@ -3,11 +3,16 @@
 ## 0.4.0 (unreleased)
 
 - **Proof files.** `holders --proof FILE` writes the snapshot together with the signed state root and its witness,
-  RoleManagement's state-validator designations, the token's ContractManagement entry and the whole balance map,
-  each with its Merkle path. `verify FILE` rechecks everything offline (no node, no network) and exits 1 on any
-  change; `--rpc URL` also compares the root with a node you choose. The file is refused unless it verifies when
-  written. `alloc` and `diff` read it like any snapshot JSON.
-- Tests: a recorded mainnet proof file (FTB, block 15,653,804) and tampered copies of it.
+  RoleManagement's state-validator designations, the token's ContractManagement entries (id-to-hash and contract
+  state), the stored total supply and the whole balance map, each with its Merkle path. `verify FILE` rechecks
+  everything offline (no node, no network) and exits 1 on any change. The trust anchor is built in: the MainNet and
+  TestNet state-validator keys; a root signed by other keys is NOT ANCHORED (exit 1) unless `--validators` or `--rpc`
+  anchors it. The balance layout is bound by the proven stored supply (fixed for NEO and GAS); count, sum, supply,
+  name, standard, and constant symbol/decimals are checked; block hash and time are marked unproven offline and
+  compared by `--rpc URL`. The file is refused unless it verifies when written. `alloc` and `diff` read it like any
+  snapshot JSON.
+- Tests: a recorded mainnet proof file (FTB, block 15,653,804), tampered copies of it, and whole forged files (own
+  trie, own key, swapped decoder or map).
 
 ## 0.3.0 (2026-12-12)
 
