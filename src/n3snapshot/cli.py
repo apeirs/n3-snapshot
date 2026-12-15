@@ -228,8 +228,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if args.rpc is None:
         print("  [info] node: none asked; add --rpc URL to compare the signed root and block with a node you trust")
     print()
-    print("  VERIFIED: this holder list is the token's balance map under the state validators' signed root." if ok else
-          "  NOT VERIFIED: do not use this file for payouts.")
+    if not ok:
+        print("  NOT VERIFIED: do not use this file for payouts.")
+    elif by.get("supply key", True) is None:
+        print("  VERIFIED, layout unproven: this holder list is a balance-like map of the token's storage under the state\n"
+              "  validators' signed root, adding up to the integer the file names as supply; that totalSupply() reads it\n"
+              "  is not proven offline (see supply key).")
+    else:
+        print("  VERIFIED: this holder list is the token's balance map under the state validators' signed root.")
     return EXIT_OK if ok else EXIT_CHECK_FAILED
 
 
@@ -300,6 +306,10 @@ def cmd_alloc(args: argparse.Namespace) -> int:
         _stderr(f"error: {args.snapshot} is not a complete snapshot (failed: {', '.join(failed) or 'completeness'}); "
                 "--force allocates anyway")
         return EXIT_ERROR
+    if args.exclude_contracts and meta.get("proof"):
+        _stderr(f"error: {args.snapshot} is a proof file and `verify` does not check its `contract` column; "
+                "pass your own --exclude FILE instead of --exclude-contracts")
+        return EXIT_CHECK_FAILED
     src_dec = (meta.get("token") or {}).get("decimals", 0)
     exclude = set()
     for path in args.exclude or []:

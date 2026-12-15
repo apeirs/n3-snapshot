@@ -9,12 +9,14 @@
 - the storage entry holding the token's total supply, with its Merkle path,
 - for a deployed contract, its ContractManagement state (manifest and NEF), with its Merkle path.
 
-`verify FILE` re-checks all of it offline: the signature; that the signing keys are a MainNet/TestNet
-state-validator set built into this tool (the trust anchor; otherwise `--validators` or `--rpc` must anchor
-it, or verify fails as NOT ANCHORED); that they are the keys designated at that root; that the storage belongs
-to this token; that the entries are exactly the token's balance map under the signed root; that the balances,
-decoded with the file's layout, add up to the proven stored total supply (this binds the layout, which is
-pinned for NEO and GAS); and that every displayed figure (holder list, count, sum, digest, supply, name,
+`verify FILE` re-checks all of it offline: the signature, which must be the BFT multisig (m = n - (n-1)/3,
+canonical script) of the MainNet/TestNet state-validator set built into this tool that is in force at the root's
+block (the trust anchor; otherwise `--validators` or `--rpc` must anchor it, or verify fails as NOT ANCHORED);
+that those are the keys designated at that root; that the storage belongs to this token; that the entries are
+exactly the token's storage under the balance prefix at the signed root; that the balances, decoded with the
+file's layout, add up to the integer stored under the supply key (this binds the layout when the key is pinned,
+for NEO and GAS, or proven as the key a contract's totalSupply() reads; otherwise it is shown as unproven); and
+that every displayed figure (holder list, count, sum, digest, supply, name,
 standard) follows from proven data. Symbol and decimals are proven for natives and for contracts whose method
 returns a constant; otherwise they are shown as unproven. The block hash and time are not committed to by the
 state root: offline they are shown as unproven, `--rpc` compares them with the node.
@@ -32,6 +34,7 @@ from .rootsig import (
     ROLE_MANAGEMENT,
     ROLE_STATE_VALIDATOR,
     check_multisig,
+    bft_script,
     parse_invocation,
     parse_verification,
     sign_data,
@@ -47,9 +50,12 @@ CONTRACT_STATE_PREFIX = b"\x08"  # ContractManagement: Prefix_Contract + hash ->
 ROLE_MANAGEMENT_ID = -8
 CONTRACT_MANAGEMENT_ID = -1
 NETWORKS = {860833102: "mainnet", 894710606: "testnet"}
-# The trust anchor: every StateValidator designation (block -> keys) in RoleManagement, read 2026-12-15 at the
-# chain tips (mainnet block ~15.73M, testnet ~21.87M). A designation made later is not here: verify then needs
-# --validators or --rpc.
+# The trust anchor: every StateValidator designation (block it takes effect -> keys) in RoleManagement, read
+# 2026-12-15: `findstates` 0x04 at the tip roots lists exactly these (mainnet 1,306 and 7,438,314 at 15,734,644;
+# testnet 3,600 at 21,875,886), and `getDesignatedByRole(4, i)` on seed1 / seed1t5 returns no keys at i - 1
+# (1,305; 3,599), the old set at 7,438,313 and these keys from i on. A root is anchored only by the latest set
+# designated at or below its block; above DESIGNATIONS_READ_TO a newer designation is possible, so verify says so.
+DESIGNATIONS_READ_TO = {860833102: 15734644, 894710606: 21875886}
 STATE_VALIDATORS = {
     860833102: {
         1306: ["023ccd59ec0fda27844984876ef2d440eca88e45c7401110210f7760cdcc73b5f7",
@@ -162,6 +168,30 @@ def constant_result(script: bytes, offset: int) -> int | bytes | None:
     return val if script[i : i + 1] == b"\x40" else None  # RET
 
 
+def _syscall(name: str) -> bytes:
+    return b"\x41" + hashlib.sha256(name.encode()).digest()[:4]
+
+
+STORAGE_CONTEXTS = (_syscall("System.Storage.GetContext"), _syscall("System.Storage.GetReadOnlyContext"))
+STORAGE_GET = _syscall("System.Storage.Get")
+# what may follow Storage.Get and still return the stored integer: null -> 0, CONVERT to Integer, RET
+GET_TAILS = (b"\x40", b"\xdb\x21\x40", b"\x4a\xd8\x26\x04\x45\x10\xdb\x21\x40", b"\x4a\xd8\x26\x03\x45\x10\x40")
+
+
+def storage_get_key(script: bytes, offset: int) -> bytes | None:
+    """The key a method reads and returns if its body is `PUSHDATA1 key [CONVERT] GetContext Storage.Get` plus a
+    null-to-zero/CONVERT/RET tail (the devpack's `(BigInteger)Storage.Get(ctx, key)`); None for any other body."""
+    if script[offset : offset + 1] != b"\x0c":
+        return None
+    n = script[offset + 1]
+    key, i = script[offset + 2 : offset + 2 + n], offset + 2 + n
+    if script[i : i + 2] in (b"\xdb\x28", b"\xdb\x30"):  # CONVERT to ByteString/Buffer
+        i += 2
+    if script[i : i + 5] not in STORAGE_CONTEXTS or script[i + 5 : i + 10] != STORAGE_GET:
+        return None
+    return key if any(script[i + 10 : i + 10 + len(t)] == t for t in GET_TAILS) else None
+
+
 def _digest(rows: list[tuple[str, int]]) -> str:
     h = hashlib.sha256()
     for x, b in sorted(rows, key=lambda r: bytes.fromhex(r[0][2:])):
@@ -208,8 +238,14 @@ def _check(data: dict[str, Any], p: dict[str, Any], rpc: Any, validators: list[s
         w = sr["witnesses"][0]
         m, keys = parse_verification(b64d(w["verification"]))
         sigs = parse_invocation(b64d(w["invocation"]))
+        bft = b64d(w["verification"]) == bft_script(keys)
     except (IndexError, KeyError, DecodeError, ValueError) as exc:
         checks.append(Check("state root", False, f"no usable witness: {exc}"))
+        return
+    if not bft:
+        checks.append(Check("state root", False, (
+            f"the witness is a {m}-of-{len(keys)} script, not the validators' BFT multisig "
+            f"({len(keys) - (len(keys) - 1) // 3} of {len(keys)}, keys in canonical order)")))
         return
     if not check_multisig(sign_data(magic, int(sr["version"]), height, root), sigs, m, keys):
         checks.append(Check("state root", False, "the validators' signature does NOT verify for this root"))
@@ -220,11 +256,15 @@ def _check(data: dict[str, Any], p: dict[str, Any], rpc: Any, validators: list[s
         checks.append(Check("state root", False, f"the file says {data.get('network')}, the signed root is {net}'s"))
         return
     mine = sorted(k.hex() for k in keys)
-    known = [i for i, ks in STATE_VALIDATORS.get(magic, {}).items() if i <= height and sorted(ks) == mine]
-    if known:
+    sets = STATE_VALIDATORS.get(magic, {})
+    at = max((i for i in sets if i <= height), default=None)
+    retired = [i for i, ks in sets.items() if i != at and sorted(ks) == mine]
+    if at is not None and sorted(sets[at]) == mine:
+        newer = height > DESIGNATIONS_READ_TO[magic]
         checks.append(Check("anchor", True, (
-            f"the signing keys are the {net} state validators designated at block {max(known):,} "
-            "(built into n3-snapshot)")))
+            f"the signing keys are the {net} state validators designated at block {at:,} (built into n3-snapshot)"
+            + (f"; designations are built in up to block {DESIGNATIONS_READ_TO[magic]:,}, --rpc re-checks against "
+               "the live ones" if newer else ""))))
     elif validators and sorted(v.lower() for v in validators) == mine:
         checks.append(Check("anchor", True, "the signing keys are the ones given with --validators"))
     elif rpc is not None:
@@ -232,7 +272,10 @@ def _check(data: dict[str, Any], p: dict[str, Any], rpc: Any, validators: list[s
     else:
         checks.append(Check("anchor", False, (
             f"NOT ANCHORED: the root is signed by keys the file itself names ({', '.join(k[:10] + '..' for k in mine)}), "
-            f"which are not a known {net} state-validator set; give --rpc URL or --validators KEYS from a source you trust")))
+            + (f"the {net} set designated at block {retired[0]:,}, which is not the set in force at block {height:,}"
+               if retired else f"which are not the {net} state-validator set in force "
+               f"at block {height:,}")
+            + "; give --rpc URL or --validators KEYS from a source you trust")))
     # 3. those keys are the state validators RoleManagement designated at that root
     roles = _unpairs(p["designations"]["entries"])
     if not proven("state root", ROLE_MANAGEMENT_ID, bytes([ROLE_STATE_VALIDATOR]), roles, p["designations"]["proof"]):
@@ -281,6 +324,7 @@ def _check(data: dict[str, Any], p: dict[str, Any], rpc: Any, validators: list[s
         stds = [x.decode() for x in manifest[3]]
         name, standard = manifest[0].decode(), "NEP-17" if "NEP-17" in stds else "NEP-11" if "NEP-11" in stds else "?"
         abi = {mm[0].decode(): int(mm[3]) for mm in manifest[4][0] if not mm[1]}
+        read_key = storage_get_key(script, abi["totalSupply"]) if "totalSupply" in abi else None
         sym = constant_result(script, abi["symbol"]) if "symbol" in abi else None
         dec = constant_result(script, abi["decimals"]) if "decimals" in abi else None
         symbol = sym.decode() if isinstance(sym, bytes) else None
@@ -361,8 +405,21 @@ def _check(data: dict[str, Any], p: dict[str, Any], rpc: Any, validators: list[s
         checks.append(Check("supply", False, f"the file's total_supply {t.get('total_supply')} != proven {supply}"))
     else:
         checks.append(Check("supply", True, (
-            f"sum {total} = the total supply stored under key 0x{skey.hex()} at this root (proven), "
-            f"so the layout 0x{prefix.hex()} {decoder} is the balance map")))
+            f"sum {total} = the integer stored under key 0x{skey.hex()} at this root (proven)"
+            + (f", {name}'s pinned total supply: the layout 0x{prefix.hex()} {decoder} is the balance map"
+               if token in NATIVE_IDS else ""))))
+    if token not in NATIVE_IDS:  # natives: the supply key is pinned above
+        if read_key is None:
+            checks.append(Check("supply key", None, (
+                f"unproven: totalSupply()'s code is not a plain storage read, so key 0x{skey.hex()} is the stored "
+                "integer the file names as supply; a second map with its own stored total would also pass")))
+        elif read_key != skey:
+            checks.append(Check("supply key", False, (
+                f"totalSupply() reads key 0x{read_key.hex()} (proven NEF), the file binds the layout to 0x{skey.hex()}")))
+        else:
+            checks.append(Check("supply key", True, (
+                f"totalSupply() returns the value stored under key 0x{skey.hex()} (proven NEF): the layout "
+                f"0x{prefix.hex()} {decoder} is the balance map")))
 
     # 8. the block hash and time: the state root does not commit to them
     if rpc is None:

@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import hashlib
 
@@ -17,7 +18,7 @@ from test_rootsig import _pub, _sign
 from n3snapshot import bundle, mpt
 from n3snapshot.cli import main
 from n3snapshot.codec import int_to_le, le_to_address, le_to_hash
-from n3snapshot.rootsig import sign_data
+from n3snapshot.rootsig import bft_script, decompress, sign_data
 
 FTB = os.path.join(FIX, "ftb-proof-15653804.json")  # FreeTheBird, mainnet block 15,653,804
 
@@ -43,12 +44,15 @@ def _ser(v) -> bytes:
     return b"\x41" + bytes([len(v)]) + b"".join(_ser(x) for x in v)
 
 
-def forge(token=GAS, balances=None, other_map=None, magic=860833102, height=100, listed=b"\x01"):
-    """A whole proof file over its own storage trie, signed by its own key (PRIV), designated in its own
-    RoleManagement entry: internally consistent, but anchored to nothing real."""
+def forge(token=GAS, balances=None, other_map=None, magic=860833102, height=100, listed=b"\x01", privs=(PRIV,),
+          signers=None, supply_key=None, plain_supply=True):
+    """A whole proof file over its own storage trie, signed by its own keys (`privs`, BFT multisig unless
+    `signers` picks an m-of-n script), designated in its own RoleManagement entry at block 1: internally
+    consistent, but anchored to nothing real. `supply_key` 0x03 stores the second map's total there and names it."""
     balances = balances or {acct(i): 1000 * i for i in range(1, 6)}
-    total, pub = sum(balances.values()), _pub(PRIV)
-    store = {-8: {b"\x04" + (1).to_bytes(4, "big"): b"\x40\x01\x28\x21" + pub}}
+    total = sum(balances.values())
+    pubs = sorted((_pub(k) for k in privs), key=decompress)
+    store = {-8: {b"\x04" + (1).to_bytes(4, "big"): b"\x40" + bytes([len(pubs)]) + b"".join(b"\x28\x21" + k for k in pubs)}}
     if token == GAS:
         cid, prefix, decoder = -6, b"\x14", "struct:0"
         store[cid] = {prefix + a: ser_struct(b) for a, b in balances.items()}
@@ -59,9 +63,13 @@ def forge(token=GAS, balances=None, other_map=None, magic=860833102, height=100,
         store[cid] = {prefix + a: int_to_le(b) for a, b in balances.items()}
         store[cid].update({b"\x02" + a: int_to_le(b) for a, b in (other_map or {}).items()})
         store[cid][b"\x00"] = int_to_le(total)
-        script = b"\x0c\x03FAK\x40" + b"\x18\x40"  # symbol: PUSHDATA1 "FAK" RET; decimals: PUSH8 RET
+        if supply_key == b"\x03":
+            store[cid][b"\x03"] = int_to_le(sum(other_map.values()))
+        # symbol: PUSHDATA1 "FAK" RET; decimals: PUSH8 RET; totalSupply: Storage.Get(GetContext, 0x00) CONVERT RET
+        script = b"\x0c\x03FAK\x40" + b"\x18\x40" + (b"\x0c\x01\x00\x41\x9b\xf6\x67\xce\x41\x92\x5d\xe8\x31\xdb\x21\x40"
+                                                    if plain_supply else b"\x10\x40")
         nef = b"NEF3" + bytes(64) + b"\x00\x00\x00\x00\x00" + bytes([len(script)]) + script + bytes(4)
-        methods = [[b"symbol", [], 19, 0, True], [b"decimals", [], 17, 6, True]]
+        methods = [[b"symbol", [], 19, 0, True], [b"decimals", [], 17, 6, True], [b"totalSupply", [], 33, 8, True]]
         manifest = [b"Fake", [], [], [b"NEP-17"], [methods, []], [], [], b"null"]
         le = bytes.fromhex(token[2:])[::-1]
         store[-1] = {b"\x0c" + cid.to_bytes(4, "big"): le, b"\x08" + le: _ser([cid, 0, le, nef, manifest])}
@@ -88,12 +96,17 @@ def forge(token=GAS, balances=None, other_map=None, magic=860833102, height=100,
     def pairs(c, pre):
         return [[b64(k), b64(v)] for k, v in sorted(store[c].items()) if k.startswith(pre)]
 
-    sig = _sign(PRIV, sign_data(magic, 0, height, root_hex), 4242)
+    by_pub = {_pub(k): k for k in privs}
+    signers = signers or len(pubs) - (len(pubs) - 1) // 3
+    msg = sign_data(magic, 0, height, root_hex)
+    sigs = b"".join(b"\x0c\x40" + _sign(by_pub[k], msg, 4242 + i) for i, k in enumerate(pubs[:signers]))
+    script = bft_script(pubs)
+    verification = bytes([0x10 + signers]) + script[1:]
     if listed == b"\x02":  # the forger lists the contract's other 20-byte map as the balances
         prefix, balances = listed, other_map
         total = sum(balances.values())
     rows = sorted(((le_to_hash(a), b) for a, b in balances.items() if b), key=lambda r: -r[1])
-    supply_key = b"\x0b" if token == GAS else b"\x00"
+    supply_key = supply_key or (b"\x0b" if token == GAS else b"\x00")
     data = {
         "network": "mainnet", "height": height, "block_hash": "0x" + "33" * 32, "block_time": "2026-12-12 09:23:45Z",
         "state_root": root_hex,
@@ -104,8 +117,7 @@ def forge(token=GAS, balances=None, other_map=None, magic=860833102, height=100,
         "proof": {
             "format": bundle.FORMAT, "magic": magic,
             "state_root": {"version": 0, "index": height, "roothash": root_hex, "witnesses": [{
-                "invocation": b64(b"\x0c\x40" + sig),
-                "verification": b64(b"\x11\x0c\x21" + pub + b"\x11\x41" + bytes.fromhex("9ed0dc3a"))}]},
+                "invocation": b64(sigs), "verification": b64(verification)}]},
             "designations": {"entries": pairs(-8, b"\x04"), "proof": proof(-8, b"\x04" + (1).to_bytes(4, "big"))},
             "contract_id": cid,
             "balances": {"prefix": prefix.hex(), "decoder": decoder, "entries": pairs(cid, prefix),
@@ -309,6 +321,78 @@ class ProofFile(unittest.TestCase):
                 self.assertEqual(main(["alloc", FTB, "--total", "1000", "--decimals", "0", "-o", out]), 0)
             with open(out, encoding="utf-8") as fh:
                 self.assertEqual(sum(int(r.split(",")[1]) for r in fh.read().splitlines()[1:]), 1000)
+
+    # -- final check 12-15 repros: each one exits 1 ----------------------------------------------------------
+    def test_one_of_four_witness_is_refused(self):  # A: 1-of-4 / 2-of-4 script over the 4 real keys, real signature(s)
+        w = self.data["proof"]["state_root"]["witnesses"][0]
+        script, sigs = base64.b64decode(w["verification"]), base64.b64decode(w["invocation"])
+        for m in (1, 2):
+            d = _load()
+            d["proof"]["state_root"]["witnesses"][0] = {"invocation": b64(sigs[: 66 * m]),
+                                                        "verification": b64(bytes([0x10 + m]) + script[1:])}
+            checks = bundle.check(d)
+            self.assertEqual([c.name for c in checks if c.ok is False], ["state root"], m)
+            self.assertIn(f"{m}-of-4 script, not the validators' BFT multisig (3 of 4", checks[-1].detail)
+            self.assertEqual(_verify_cli(d)[0], 1)
+        d = _load()  # the same 3 signatures with the keys reordered: still not Neo's script
+        keys = [script[i : i + 35] for i in range(1, 141, 35)]
+        d["proof"]["state_root"]["witnesses"][0]["verification"] = b64(script[:1] + b"".join(keys[::-1]) + script[141:])
+        self.assertEqual(self.failed(d), ["state root"])
+
+    def test_retired_validator_set_at_a_later_height(self):  # D1/D2: own keys standing in for the built-in sets
+        old, new = (0x1111, 0x2222, 0x3333, 0x4444), (0x2222, 0x3333, 0x4444, 0x5555)
+        sets = {860833102: {1: sorted(_pub(k).hex() for k in old), 50: sorted(_pub(k).hex() for k in new)}}
+        with mock.patch.object(bundle, "STATE_VALIDATORS", sets):
+            d = forge(privs=old, height=100)  # old set signs 3-of-4 at 100; its own trie holds only its designation
+            checks = {c.name: c for c in bundle.check(d)}
+            self.assertIs(checks["anchor"].ok, False)
+            self.assertIn("designated at block 1, which is not the set in force at block 100", checks["anchor"].detail)
+            self.assertEqual(_verify_cli(d)[0], 1)
+            self.assertEqual(self.failed(forge(privs=old, height=40)), [])  # in force at 40
+            e = forge(privs=old, height=100, signers=1)  # D2: one retired key, 1-of-4 script
+            self.assertEqual(self.failed(e), ["state root"])
+            self.assertEqual(_verify_cli(e)[0], 1)
+        with mock.patch.object(bundle, "STATE_VALIDATORS", {860833102: {50: sets[860833102][50]}}):
+            self.assertEqual(self.failed(forge(privs=new, height=100)), [])  # D4 control: the current set, 3-of-4
+            checks = {c.name: c for c in bundle.check(forge(privs=new, height=bundle.DESIGNATIONS_READ_TO[860833102] + 1))}
+            self.assertIs(checks["anchor"].ok, True)
+            self.assertIn("--rpc re-checks against the live ones", checks["anchor"].detail)
+
+    def test_built_in_sets(self):  # the real table: 1,306 set replaced at 7,438,314 (getDesignatedByRole boundaries)
+        mainnet = bundle.STATE_VALIDATORS[860833102]
+        self.assertEqual(sorted(mainnet), [1306, 7438314])
+        self.assertIn("023ccd59ec0fda27844984876ef2d440eca88e45c7401110210f7760cdcc73b5f7", mainnet[1306])
+        self.assertNotIn("023ccd59ec0fda27844984876ef2d440eca88e45c7401110210f7760cdcc73b5f7", mainnet[7438314])
+
+    def test_second_map_supply_is_refused(self):  # L: list the 0x02 map, name its stored total 0x03 as supply
+        other = {acct(i): 7 * i for i in range(1, 9)}
+        d = forge(FAKE, other_map=other, listed=b"\x02", supply_key=b"\x03")
+        checks = {c.name: c for c in bundle.check(d, validators=[_pub(PRIV).hex()])}
+        self.assertIs(checks["supply"].ok, True)  # the sum does match the integer at 0x03 ...
+        self.assertIs(checks["supply key"].ok, False)  # ... but totalSupply() reads 0x00 (proven NEF)
+        self.assertEqual(self.failed_v(d), ["supply key"])
+        self.assertEqual(_verify_cli(d, "--validators", _pub(PRIV).hex())[0], 1)
+        # totalSupply() not a plain storage read: shown as unproven, never as the balance map
+        d = forge(FAKE, other_map=other, listed=b"\x02", supply_key=b"\x03", plain_supply=False)
+        code, out = _verify_cli(d, "--validators", _pub(PRIV).hex())
+        self.assertEqual(code, 0)
+        self.assertIn("[info] supply key: unproven", out)
+        self.assertIn("VERIFIED, layout unproven", out)
+        self.assertNotIn("VERIFIED: this", out)
+        self.assertIn("VERIFIED: this", _verify_cli(forge(FAKE), "--validators", _pub(PRIV).hex())[1])
+
+    def test_flagged_contract_column_is_not_trusted(self):  # K2: largest holder flagged as a contract
+        self.data["holders"][0]["contract"] = "Flamingo"
+        self.assertEqual(self.failed(self.data), [])  # verify does not check the column ...
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "t.json")
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(self.data, fh)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                code = main(["alloc", p, "--total", "1000", "--decimals", "0", "--exclude-contracts"])
+            self.assertEqual(code, 1)  # ... so alloc refuses to filter by it
+            self.assertIn("--exclude FILE", err.getvalue())
 
     def test_proof_refuses_filters(self):
         with contextlib.redirect_stderr(io.StringIO()):
