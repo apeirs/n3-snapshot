@@ -5,7 +5,9 @@ neo3-boa, NeoGo and neow3j token templates) at a block height, Merkle-proven aga
 public RPC only: the node you ask does not have to be trusted. For a token stored any other way it stops with an
 error instead of printing a list it cannot prove complete. [What is supported](#supported-tokens-and-limitations),
 [which nodes work](#node-compatibility), and [how it was checked](reports/2026-12-12-verification.md).
-Plus the NEO governance vote tally rebuilt from every account, exact airdrop splits, and snapshot diffs.
+Plus [proof files](#holders---proof-and-verify-a-snapshot-anyone-can-re-check-offline) that let anyone re-check a
+published snapshot offline, the NEO governance vote tally rebuilt from every account, exact airdrop splits, and
+snapshot diffs.
 
 ```
 pip install git+https://github.com/apeirs/n3-snapshot
@@ -122,6 +124,47 @@ last block at or before 2026-06-01T00:00Z: 10,316,232 (2026-05-31 23:59:58Z)
 The `searching` ranges depend on the chain tip when you run it; the block found does not.
 `n3-snapshot height 2026-11-01T00:00Z` prints just the block (`14522089 2026-10-31 23:59:57Z`, 2.4 s), if you want to
 announce the snapshot block before you take it.
+
+### `holders --proof` and `verify`: a snapshot anyone can re-check offline
+
+A project that pays out from a snapshot publishes one file. Every holder can then check, with no node and no
+network, that the list is the token's balance map under the root the state validators signed for that block:
+
+```
+$ n3-snapshot holders 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad --height 15653804 --proof neoverse.proof.json
+…
+wrote neoverse.proof.json (425,854 bytes; check it with: n3-snapshot verify neoverse.proof.json)
+
+$ n3-snapshot verify neoverse.proof.json            # 0.3 s, run here with networking disabled (unshare -rn)
+Neoverse (N3, NEP-11)  0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad  mainnet
+  block      15,653,804  2026-12-12 09:23:45Z  0x145e7c8f893ad38e84c956aa324757122a940ae08599727a03305b4fc9c8f7a0
+  holders    1,743, sum 13496
+  digest     3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
+
+  [ok  ] state root: block 15,653,804, root 0x8d6680fbb11c0b2e37aa37047201c2a7c3f2fb3b16bfe8e0ed3463026c5ae5f5: signed by 3 of 4 state validators, the keys RoleManagement designated at block 7,438,314 under this same root
+  [ok  ] contract: ContractManagement maps id 14 to 0xcd10d9f697230b04d9ebb8594a1ffe18fa95d9ad at this root (proven)
+  [ok  ] storage proof: 1,743 entries under prefix 0x01 rebuilt into the signed root's Merkle trie: complete and unaltered
+  [ok  ] holders: 1,743 holder(s) in the file = the proven map, digest 3a7cb380da72591a81b39d279a624946d5aec4d9900cd5dfb46b2532880870b9
+  [info] supply: sum 13496 = totalSupply() 13496 as the node's VM answered at creation (not re-provable offline)
+  [info] node: none asked; add --rpc URL to compare the signed root with a node you trust
+
+  VERIFIED: this holder list is the token's balance map under the validators' signed root.
+```
+
+Why a file: most nodes keep only recent state (NeoGo `KeepOnlyLatestState`, neo-cli without `FullState`), so a
+snapshot block from last month can usually not be re-read at all. The proof file holds the signed root and its
+witness, the state-validator designations, the token's id-to-hash entry in ContractManagement and every entry of
+the balance map, each with its Merkle path; `verify` rechecks all of them and that the holder list, the addresses
+and the digest in the file follow from those entries. A changed balance, a dropped or added holder, a swapped
+address, another contract's storage, another block, a forged root or a changed validator set each make it exit 1
+(`tests/test_proof.py`). The same file is a normal snapshot JSON, so `alloc` and `diff` read it directly.
+
+What it cannot prove offline: that the signed root is the real chain's (`--rpc URL` compares it with any node you
+choose, NeoGo or neo-cli, one `getstateroot` call; the root above matched `seed1.neo.org`, neo-cli 3.10.2), and the
+`totalSupply()` value, which came from the node's VM when the file was written (shown as `info`). `--proof` covers
+the whole list, so it refuses `--min` and `--exclude-contracts`; filter at `alloc` time instead. A proof file
+written from neo-cli nodes holds the same storage, root and Merkle path as one from NeoGo (checked on FTB at block
+15,653,804).
 
 ### `votes`: NEO governance, bottom-up
 
@@ -247,6 +290,7 @@ in another language.
 | `--prefix HEX --decoder int\|struct:N` | the balance map, if auto-detection fails |
 | `--rpc URL` (repeat) | your own node(s), NeoGo or neo-cli (see [Node compatibility](#node-compatibility)) |
 | `--force` | write `--csv`/`--json` even when a check failed (marked `"complete": false`) |
+| `--proof FILE` | write the snapshot plus its storage, Merkle paths and signed root, for `n3-snapshot verify FILE [--rpc URL]` |
 | `--network testnet` | testnet (default endpoints: testnet1/2.neo.coz.io). Its historic calls are slower: `votes` took 2 min 19 s on 2026-11-12 (5,711 holders, all checks ok) |
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 error.

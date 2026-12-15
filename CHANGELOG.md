@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- **Proof files.** `holders --proof FILE` writes the snapshot together with the signed state root and its witness,
+  RoleManagement's state-validator designations, the token's ContractManagement entry and the whole balance map,
+  each with its Merkle path. `verify FILE` rechecks everything offline (no node, no network) and exits 1 on any
+  change; `--rpc URL` also compares the root with a node you choose. The file is refused unless it verifies when
+  written. `alloc` and `diff` read it like any snapshot JSON.
+- Tests: a recorded mainnet proof file (FTB, block 15,653,804) and tampered copies of it.
+
 ## 0.3.0 (2026-12-12)
 
 Answers the review of 0.2.1: say exactly which tokens are supported, verify against an independent source, and run

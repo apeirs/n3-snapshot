@@ -160,6 +160,7 @@ class Snapshot:
     checks: list[Check] = field(default_factory=list)
     root_check: str = ""
     proof: Check | None = None
+    evidence: dict[str, Any] | None = None  # raw balance map, its Merkle path and the root, for proof files
 
     @property
     def total(self) -> int:
@@ -337,10 +338,10 @@ class Storage:
 
 
 def prove(rpc: Any, root: str, contract: str, contract_id: int, prefix: bytes,
-          items: list[tuple[bytes, bytes]]) -> bool | None:
+          items: list[tuple[bytes, bytes]]) -> bytes | None:
     """Check that `items` are all of the contract's storage under `prefix` at `root` (see mpt.py).
 
-    True = proven, None = nothing to prove (no items), raises ProofError on a mismatch.
+    Returns the getproof answer used (proven), None = nothing to prove (no items); raises ProofError on a mismatch.
     """
     if not items:
         return None
@@ -349,7 +350,7 @@ def prove(rpc: Any, root: str, contract: str, contract_id: int, prefix: bytes,
     except RpcError as exc:
         raise ProofError(f"getproof failed: {exc}") from None
     check_prefix(root, contract_id, prefix, items, proof)
-    return True
+    return proof
 
 
 # -- layout detection -------------------------------------------------------------------
@@ -524,8 +525,10 @@ def take(
 
     raw = st.find(layout.prefix, "balances")
     proof_error = ""
+    balance_proof = None
     try:
-        if prove(rpc, root, contract, int(cs["id"]), layout.prefix, raw):
+        balance_proof = prove(rpc, root, contract, int(cs["id"]), layout.prefix, raw)
+        if balance_proof:
             proved.append(f"{len(raw):,} balance entr{'y' if len(raw) == 1 else 'ies'}")
     except ProofError as exc:
         proof_error = f"balance map: {exc}"
@@ -577,6 +580,7 @@ def take(
         zero_entries=zero,
         storage_reads=st.pages,
         root_check=root_detail,
+        evidence={"contract_id": int(cs["id"]), "entries": raw, "proof": balance_proof, "state_root": sr},
     )
     if proof_error:
         snap.proof = Check("storage proof", False, proof_error)

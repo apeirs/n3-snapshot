@@ -1,4 +1,4 @@
-"""Command line interface: n3-snapshot holders | votes | alloc | diff | height."""
+"""Command line interface: n3-snapshot holders | verify | votes | alloc | diff | height."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timezone
 from typing import Any
 
-from . import __version__
+from . import __version__, bundle
 from .alloc import allocate
 from .codec import format_amount, parse_amount, to_hash
 from .rpc import RecordingRpc, ReplayRpc, Rpc, RpcError
@@ -148,6 +148,8 @@ def print_snapshot(s: Snapshot, top: int) -> None:
 
 # -- commands ------------------------------------------------------------------------------
 def cmd_holders(args: argparse.Namespace) -> int:
+    if args.proof and (args.min or args.exclude_contracts):
+        raise SnapshotError("--proof covers the whole holder list: filter later with alloc --min-balance / --exclude-contracts")
     rpc = _rpc(args)
     progress = (lambda _m: None) if args.quiet else _stderr
     try:
@@ -172,7 +174,17 @@ def cmd_holders(args: argparse.Namespace) -> int:
         snap.holders = [h for h in snap.holders if not h.is_contract]
     if not snap.ok() and not args.force and (args.csv or args.json):
         _stderr("not writing --csv/--json: a check failed (see below); --force writes them anyway, marked incomplete")
-        args.csv = args.json = None
+        args.csv = args.json = args.proof = None
+    if args.proof:
+        data = snapshot_dict(snap)
+        data["proof"] = bundle.build(rpc, snap)
+        failed = [c for c in bundle.check(data) if c.ok is False]
+        if failed:
+            raise SnapshotError(f"proof file not written, it does not verify: {failed[0].name}: {failed[0].detail}")
+        with open(args.proof, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+            fh.write("\n")
+        progress(f"wrote {args.proof} ({os.path.getsize(args.proof):,} bytes; check it with: n3-snapshot verify {args.proof})")
     if args.csv:
         write_csv(snap, args.csv)
         progress(f"wrote {len(snap.holders):,} rows to {args.csv}")
@@ -189,6 +201,28 @@ def cmd_holders(args: argparse.Namespace) -> int:
     if args.json != "-":
         print_snapshot(snap, args.top)
     return EXIT_OK if snap.ok() else EXIT_CHECK_FAILED
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    with open(args.file, encoding="utf-8") as fh:
+        data = json.load(fh)
+    rpc = Rpc.for_network(args.network, args.rpc, timeout=args.timeout) if args.rpc else None
+    checks = bundle.check(data, rpc)
+    t = data["token"]
+    print(f"{t['name']} ({t['symbol']}, {t['standard']})  {t['hash']}  {data['network']}")
+    print(f"  block      {data['height']:,}  {data['block_time']}  {data['block_hash']}")
+    print(f"  holders    {data['holders_count']:,}, sum {format_amount(int(data['sum']), t['decimals'])}")
+    print(f"  digest     {data['digest']}")
+    print()
+    for c in checks:
+        print(f"  [{ {True: 'ok  ', False: 'FAIL', None: 'info'}[c.ok]}] {c.name}: {c.detail}")
+    if args.rpc is None:
+        print("  [info] node: none asked; add --rpc URL to compare the signed root with a node you trust")
+    ok = all(c.ok is not False for c in checks)
+    print()
+    print("  VERIFIED: this holder list is the token's balance map under the validators' signed root." if ok else
+          "  NOT VERIFIED: do not use this file for payouts.")
+    return EXIT_OK if ok else EXIT_CHECK_FAILED
 
 
 def cmd_votes(args: argparse.Namespace) -> int:
@@ -379,8 +413,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--prefix", metavar="HEX", help="balance map key prefix, if auto-detection fails")
     p.add_argument("--decoder", metavar="int|struct:N", help="how balances are stored under --prefix (default int)")
     p.add_argument("--force", action="store_true", help="write --csv/--json even if a check failed (JSON says complete: false)")
+    p.add_argument("--proof", metavar="FILE", help="write the snapshot JSON plus its storage and Merkle proofs, for `verify`")
     _net_opts(p)
     p.set_defaults(func=cmd_holders)
+
+    p = sub.add_parser("verify", help="re-check a proof file from holders --proof, offline (no node needed)")
+    p.add_argument("file", help="proof file (.json) from holders --proof")
+    p.add_argument("--network", default="mainnet", help=argparse.SUPPRESS)
+    p.add_argument("--rpc", metavar="URL", action="append", help="also compare the signed root with this node's")
+    p.add_argument("--timeout", type=float, default=60.0, help=argparse.SUPPRESS)
+    p.set_defaults(func=cmd_verify)
 
     p = sub.add_parser("votes", help="NEO governance votes per candidate, rebuilt from every NEO account")
     _at_opts(p)
@@ -421,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (SnapshotError, RpcError, ValueError, OSError) as exc:
+    except (SnapshotError, RpcError, ValueError, OSError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except KeyboardInterrupt:
