@@ -112,6 +112,18 @@ def parse_verification(script: bytes) -> tuple[int, list[bytes]]:
     return m, keys
 
 
+def bft_script(keys: list[bytes]) -> bytes:
+    """The only witness Neo accepts for a validator set: CreateMultiSigRedeemScript(n - (n-1)/3, keys sorted by point).
+
+    Raises ValueError for a repeated or invalid key."""
+    n = len(keys)
+    if not 0 < n <= 16 or len(set(keys)) != n:
+        raise ValueError("not a set of 1 to 16 distinct keys")
+    push = lambda v: bytes([OP_PUSH1 - 1 + v])  # noqa: E731  PUSH0..PUSH16
+    body = b"".join(bytes([OP_PUSHDATA1, 33]) + k for k in sorted(keys, key=decompress))
+    return push(n - (n - 1) // 3) + body + push(n) + bytes([OP_SYSCALL]) + CHECK_MULTISIG
+
+
 def parse_invocation(script: bytes) -> list[bytes]:
     sigs, i = [], 0
     while i < len(script):
@@ -167,8 +179,11 @@ def check_state_root(rpc: Any, state_root: dict[str, Any]) -> tuple[bool | None,
         network = int(rpc.call("getversion")["protocol"]["network"])
         m, keys = parse_verification(b64d(ws[0]["verification"]))
         sigs = parse_invocation(b64d(ws[0]["invocation"]))
+        bft = b64d(ws[0]["verification"]) == bft_script(keys)
     except (DecodeError, KeyError, ValueError, TypeError, IndexError, RpcError) as exc:
         return False, f"could not parse the witness: {exc}"
+    if not bft:
+        return False, f"the witness is a {m}-of-{len(keys)} script, not the validators' BFT multisig"
     msg = sign_data(network, int(state_root.get("version", 0)), index, root)
     if not check_multisig(msg, sigs, m, keys):
         return False, "the state validator signature does NOT verify for this root"

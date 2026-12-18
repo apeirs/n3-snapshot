@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 (2026-12-21)
+
+- **Proof files.** `holders --proof FILE` writes the snapshot together with the signed state root and its witness,
+  RoleManagement's state-validator designations, the token's ContractManagement entries (id-to-hash and contract
+  state), the stored total supply and the whole balance map, each with its Merkle path. `verify FILE` rechecks
+  everything offline (no node, no network) and exits 1 on any change it can detect. The trust anchor is built in:
+  every MainNet and TestNet state-validator designation with its block (read up to MainNet 15,734,644 and TestNet
+  21,875,886). The root must carry the BFT multisig (m = n - (n-1)/3, canonical script) of the set in force at its
+  block; other keys, a replaced set or a weaker m-of-n script fail (exit 1) unless `--validators` or `--rpc` anchors
+  it. The balance layout is bound by the proven stored supply: pinned for NEO and GAS; for a contract, only when
+  `totalSupply()` in the proven NEF is a plain storage read of that key, otherwise shown as `supply key: unproven`
+  and `VERIFIED, layout unproven`. Count, sum, supply, name, standard, and constant symbol/decimals are checked; block hash and time are marked unproven offline and
+  compared by `--rpc URL`. The file is refused unless it verifies when written. `alloc` and `diff` read it like any
+  snapshot JSON; the `contract` column is not verified, so `alloc --exclude-contracts` refuses a proof file.
+- Tests: a recorded mainnet proof file (FTB, block 15,653,804), tampered copies of it, and whole forged files (own
+  trie, own keys, swapped decoder or map, second map with its own stored total, 1-of-4 witness, replaced validator
+  set at a later block, flagged contract column).
+
 ## 0.3.0 (2026-12-12)
 
 Answers the review of 0.2.1: say exactly which tokens are supported, verify against an independent source, and run
