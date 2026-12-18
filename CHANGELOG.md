@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-21)
 
 - **Proof files.** `holders --proof FILE` writes the snapshot together with the signed state root and its witness,
   RoleManagement's state-validator designations, the token's ContractManagement entries (id-to-hash and contract
