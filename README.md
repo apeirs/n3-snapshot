@@ -236,7 +236,9 @@ NEO votes at block 14,831,000 (2026-11-12 09:47:24Z), state root 0x33d696884f1cf
 
 About a minute. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
 `getCandidates()`; it only exists in the per-account data. `--json` gives the whole table, and
-`holders NEO --csv` gives each account's vote in a `vote` column.
+`holders NEO --csv` gives each account's vote in a `vote` column. `getCandidates()` itself carries no proof: a candidate
+with votes that it leaves out is named in an `other votes` line, one without votes cannot be noticed (on neo-cli the
+stored candidates are proven, so none can be left out). The `council` status comes from `getCommittee()`, also unproven.
 
 ### `alloc`: exact airdrop amounts
 
@@ -274,7 +276,8 @@ block 10,316,232 -> block 14,831,000: 1,742 -> 1,743 holders, 2 new, 1 gone, 3 c
     NNrDa7qV7HP2jFYtnhCU77y7wutyhWHL9P  +1
 ```
 
-Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before a vote.
+Useful for "hold from snapshot A to snapshot B" rules, or to see who sold before a vote. If an input JSON is not a
+complete snapshot, `diff` says so and exits 1; a CSV carries no checks, so nothing can be said about it.
 
 ## How it works
 

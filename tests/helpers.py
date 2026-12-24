@@ -8,8 +8,9 @@ import os
 from typing import Any
 
 from n3snapshot import mpt
-from n3snapshot.codec import int_to_le, le_to_hash
+from n3snapshot.codec import hash_to_le, int_to_le, le_to_hash
 from n3snapshot.rpc import ReplayRpc, RpcError
+from n3snapshot.snapshot import NATIVE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures")
@@ -93,7 +94,8 @@ class FakeNode:
         return b64(mpt._var(full) + bytes([len(out)]) + b"".join(mpt._var(n) for n in out))
 
     def _cm_storage(self) -> dict[bytes, bytes]:
-        return {b"\x0c" + i.to_bytes(4, "big"): h for i, h in enumerate(self.contracts, 1)}
+        natives = {b"\x0c" + (-i).to_bytes(4, "big", signed=True): hash_to_le(h) for i, h in enumerate(NATIVE, 1)}
+        return dict(sorted({**natives, **{b"\x0c" + i.to_bytes(4, "big"): h for i, h in enumerate(self.contracts, 1)}}.items()))
 
     def _one(self, method: str, p: list[Any]) -> Any:
         if method == "getcontractstate":

@@ -349,6 +349,8 @@ def prove(rpc: Any, root: str, contract: str, contract_id: int, prefix: bytes,
         proof = b64d(rpc.call("getproof", [root, contract, b64e(items[0][0])]))
     except RpcError as exc:
         raise ProofError(f"getproof failed: {exc}") from None
+    except (TypeError, ValueError, AttributeError):
+        raise ProofError("getproof did not answer with a proof") from None
     check_prefix(root, contract_id, prefix, items, proof)
     return proof
 
@@ -445,6 +447,8 @@ def contract_hashes(rpc: Any, root: str, progress: Progress = _quiet) -> tuple[s
     st = Storage(rpc, root, CONTRACT_MANAGEMENT)
     out = {hash_to_le(h) for h in NATIVE}
     items = st.find(CONTRACT_HASH_PREFIX, "contracts")
+    if not items:  # the native contracts are always in it
+        raise ProofError("the node returned no entry of ContractManagement's id-to-hash map")
     prove(rpc, root, CONTRACT_MANAGEMENT, -1, CONTRACT_HASH_PREFIX, items)
     for k, v in items:
         if len(k) == 5 and len(v) == 20:
@@ -502,7 +506,9 @@ def take(
     if isinstance(meta[0], RpcError):
         raise SnapshotError(f"{token.name} did not exist or did not answer at block {height}: {meta[0]}")
     token.symbol = as_text(meta[0])
-    token.decimals = as_int(meta[1]) if not isinstance(meta[1], RpcError) else 0
+    if isinstance(meta[1], RpcError):
+        raise SnapshotError(f"decimals() of {token.name} did not answer at block {height}, so no amount can be shown: {meta[1]}")
+    token.decimals = as_int(meta[1])
     token.total_supply = as_int(meta[2]) if meta[2] is not None and not isinstance(meta[2], RpcError) else None
 
     st = Storage(rpc, root, contract, progress)
@@ -644,6 +650,9 @@ class TipProbe:
                 "cannot be checked on a node without historic invocation; use a NeoGo node")
         key = keys[0]
         items = st.find(key, "total supply")
+        if not items:
+            raise SnapshotError(f"the node returned nothing under the total supply key 0x{key.hex()} at this block, so the "
+                                "completeness of a holder list cannot be checked; use a NeoGo node")
         val = dict(items).get(key)
         try:
             prove(self.rpc, root, self.contract, contract_id, key, items)
