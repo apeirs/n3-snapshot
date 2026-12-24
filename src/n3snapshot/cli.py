@@ -299,11 +299,17 @@ def _load_holders(path: str) -> tuple[list[tuple[str, int, bool]], dict[str, Any
     return rows, ({"token": {"decimals": decimals}} if decimals is not None else {})
 
 
+def _failed(meta: dict[str, Any]) -> list[str]:
+    """What makes a loaded snapshot incomplete (a CSV carries no checks: nothing to report)."""
+    failed = [c["name"] for c in meta.get("checks") or [] if c.get("ok") is False]
+    return failed or (["completeness"] if meta.get("complete") is False else [])
+
+
 def cmd_alloc(args: argparse.Namespace) -> int:
     rows, meta = _load_holders(args.snapshot)
-    failed = [c["name"] for c in meta.get("checks") or [] if c.get("ok") is False]
-    if (failed or meta.get("complete") is False) and not args.force:
-        _stderr(f"error: {args.snapshot} is not a complete snapshot (failed: {', '.join(failed) or 'completeness'}); "
+    failed = _failed(meta)
+    if failed and not args.force:
+        _stderr(f"error: {args.snapshot} is not a complete snapshot (failed: {', '.join(failed)}); "
                 "--force allocates anyway")
         return EXIT_ERROR
     if args.exclude_contracts and meta.get("proof"):
@@ -350,6 +356,12 @@ def cmd_alloc(args: argparse.Namespace) -> int:
 def cmd_diff(args: argparse.Namespace) -> int:
     a_rows, a = _load_holders(args.a)
     b_rows, b = _load_holders(args.b)
+    code = EXIT_OK
+    for path, meta in ((args.a, a), (args.b, b)):
+        if _failed(meta):
+            code = EXIT_CHECK_FAILED
+            _stderr(f"NOT COMPLETE: {path} is not a complete snapshot (failed: {', '.join(_failed(meta))}); "
+                    "holders missing from it show up below as new or gone")
     dec = (b.get("token") or a.get("token") or {}).get("decimals", 0)
     old = {x[0]: x[1] for x in a_rows}
     new = {x[0]: x[1] for x in b_rows}
@@ -360,12 +372,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
     )
     if args.json:
         print(json.dumps({
-            "from": a.get("height"), "to": b.get("height"),
+            "from": a.get("height"), "to": b.get("height"), "complete": code == EXIT_OK,
             "joined": [{"address": k, "balance": str(new[k])} for k in joined],
             "left": [{"address": k, "balance": str(old[k])} for k in left],
             "changed": [{"address": k, "delta": str(d)} for k, d in moved],
         }, indent=1))
-        return EXIT_OK
+        return code
     label = lambda m: f"block {m['height']:,}" if m.get("height") is not None else "?"  # noqa: E731
     print(f"{label(a)} -> {label(b)}: {len(old):,} -> {len(new):,} holders, "
           f"{len(joined):,} new, {len(left):,} gone, {len(moved):,} changed")
@@ -380,7 +392,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
                 print(f"    {k}  {'+' if d > 0 else ''}{format_amount(d, dec)}")
             if len(items) > args.top:
                 print(f"    … {len(items) - args.top:,} more")
-    return EXIT_OK
+    return code
 
 
 def cmd_height(args: argparse.Namespace) -> int:
