@@ -51,8 +51,9 @@ def tally(rpc: Any, snap: Snapshot, progress: Callable[[str], None] = lambda _m:
             agg[1] += 1
 
     got = historic(rpc, snap.height, [(NEO_TOKEN, "getCandidates", []), (NEO_TOKEN, "getCommittee", [])])
-    source = "getCandidates()"
+    source, missing = "getCandidates()", "in getCandidates() (unregistered, blocked, or left out by the node)"
     if isinstance(got[0], RpcError) and got[0].code == METHOD_NOT_FOUND:
+        missing = "registered at this block (NeoToken's stored candidates, proven)"
         got, source = _from_storage(rpc, snap.state_root, snap.evidence["contract_id"]), "NeoToken's stored candidate totals"
     registered: dict[str, int] = {}
     committee: set[str] = set()
@@ -87,8 +88,8 @@ def tally(rpc: Any, snap: Snapshot, progress: Callable[[str], None] = lambda _m:
         if rest:
             checks.append({
                 "name": "other votes", "ok": None,
-                "detail": f"{len(rest)} candidate(s) with votes are not in {source} (unregistered, blocked, or left out "
-                          f"by the node), so their sums are not checked, e.g. {rest[0]}: {per[rest[0]][0]:,}",
+                "detail": f"{len(rest)} candidate(s) with votes are not {missing}, so their sums "
+                          f"are not checked, e.g. {rest[0]}: {per[rest[0]][0]:,}",
             })
     supply = snap.token.total_supply or snap.total
     rows = []

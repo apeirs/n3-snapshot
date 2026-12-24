@@ -231,7 +231,8 @@ NEO votes at block 14,831,000 (2026-11-12 09:47:24Z), state root 0x33d696884f1cf
   [ok  ] balanceOf: 20 random holder(s) re-checked with balanceOf at block 14,831,000: all match
   [ok  ] storage proof: 25,005 balance entries rebuilt into the state root's Merkle trie: complete and unaltered
   [ok  ] state root: signed by 3 of 4 designated state validators, signatures verified
-  [ok  ] candidate votes: account-level sums match getCandidates() for all 39 registered candidate(s)
+  [ok  ] candidate votes: account-level sums match getCandidates() for all 39 candidate(s)
+  [info] other votes: 1 candidate(s) with votes are not in getCandidates() (unregistered, blocked, or left out by the node), so their sums are not checked, e.g. 03a3aba8edacd820f0b6c55f0bad25b733af00694c8194c04b71ce628c197fbe98: 13,764
 ```
 
 About a minute. The voter count per candidate (154 accounts behind the top seat, 724 behind #8) is not returned by
@@ -410,7 +411,7 @@ PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v      # offline
 N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v   # against public mainnet RPC
 ```
 
-119 tests: 112 offline, 7 live. CI runs the offline tests on Python 3.10 to 3.14 and the live tests (NeoGo and neo-cli) weekly. The offline tests
+140 tests: 133 offline, 7 live. CI runs the offline tests on Python 3.10 to 3.14 and the live tests (NeoGo and neo-cli) weekly. The offline tests
 replay recorded mainnet sessions for each implementation in the support table. `verify/compare.py` reruns the
 cross-check against neo-cli's TokensTracker; see [the report](reports/2026-12-12-verification.md).
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 (2026-12-24)
 
 Answers with data missing, found by removing one item at a time from recorded mainnet answers:
 
@@ -10,8 +10,8 @@ Answers with data missing, found by removing one item at a time from recorded ma
   missing too, it printed 0 holders as complete.
 - `holders` stops when `decimals()` does not answer; it used 0, so every amount was too large by the token's factor.
 - `votes` on neo-cli proves the stored candidates and council against the state root, as the README said it did.
-- `votes` fails (exit 1) when no candidates or no council members come back, and names voted candidates that
-  `getCandidates()` leaves out.
+- `votes` fails (exit 1) when no candidates or no council members come back. A new `other votes` line names candidates
+  that have votes but are not in `getCandidates()` (on neo-cli: not registered at that block).
 - `diff` warns and exits 1 when an input snapshot is not complete; `--json` has a `complete` field.
 
 ## 0.4.1 (2026-12-24)

@@ -120,6 +120,14 @@ class Votes(unittest.TestCase):
         self.assertIn(f"1 candidate(s) with votes are not in getCandidates() (unregistered, blocked, or left out by the "
                       f"node), so their sums are not checked, e.g. {K2.hex()}: 25,000,000", checks["other votes"]["detail"])
 
+    def test_neocli_voted_candidate_stored_as_unregistered(self):
+        node = neo_node(historic=False)
+        node.storage[b"\x21" + K2] = b"\x41\x02\x20\x00" + ser_int(25_000_000)
+        r, checks = votes(node)
+        self.assertTrue(r["ok"], r["checks"])
+        self.assertIn("1 candidate(s) with votes are not registered at this block (NeoToken's stored candidates, proven)",
+                      checks["other votes"]["detail"])
+
     def test_no_candidates(self):
         node = neo_node()
         node.candidates = []
