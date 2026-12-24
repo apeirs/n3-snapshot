@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- C# nodes on neo-cli 3.11.6 refuse JSON-RPC batches of more than 10 requests, so `holders` and `votes`
+  stopped with "batch refused" there. The batch is now sent again in the size the node names. NeoGo nodes are not
+  affected.
+
 ## 0.4.0 (2026-12-21)
 
 - **Proof files.** `holders --proof FILE` writes the snapshot together with the signed state root and its witness,
